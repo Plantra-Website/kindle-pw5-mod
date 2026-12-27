@@ -7,8 +7,8 @@ Status reflects what was tested during the original work; items marked
 
 ### SSH / boot
 
-- [x] Root SSH on port 3344 works early after boot:
-  `ssh -p 3344 root@<kindle-ip>` (DHCP example; the IP may change).
+- [x] Root SSH on port 22 works early after boot:
+  `ssh -p 22 root@<kindle-ip>` (DHCP example; the IP may change).
 - [x] Login output is clean (no NOTICE/ERROR banner; `wc -c /etc/motd` == 0).
 - [x] After reboot: `reader.lua` running at ~20–21 s uptime, no `Xorg`/`awesome`,
       `MemAvailable` ≈ 223 MB.
@@ -68,7 +68,7 @@ ls -l /etc/upstart/*.disabled
 
 Rootfs (`mntroot rw` needed):
 
-- `/etc/upstart/koreader.conf` — early hook, dropbear 3344, iptables, RAM saver
+- `/etc/upstart/koreader.conf` — early hook, dropbear 22, iptables, RAM saver
 - `/etc/upstart/x.conf` — `start on manual_x`
 - `/etc/upstart/system_setup_after_shpm.conf` — added `start on started system_setup`
 - `/etc/upstart/jobman_recovery.conf` → `.disabled`
@@ -109,7 +109,7 @@ User store (`/mnt/us`, always writable):
 | `/mnt/us/koreader/history.lua` | `/var/local/koreader-ux-backup/history.lua` |
 | `/etc/upstart/x.conf` | `/etc/upstart/x.conf.bak-ondemand` |
 | `/etc/upstart/system_setup_after_shpm.conf` | `/etc/upstart/system_setup_after_shpm.conf.bak-nojobman` |
-| `/etc/upstart/koreader.conf` | `/etc/upstart/koreader.conf.bak-*` (several iterations) |
+| `/etc/upstart/koreader.conf` | `/etc/upstart/koreader.conf.bak-*` (several iterations), `/mnt/us/backups/koreader.conf.pre-port22` |
 | `/etc/upstart/jobman_recovery.conf` | `/etc/upstart/jobman_recovery.conf.disabled` |
 | `/var/local/system/motd` | `/var/local/koreader-ux-backup/motd.bak` (stock NOTICE banner) |
 | `/usr/bin/audiomgrd` | `/mnt/us/audiomgrd.orig`, `/var/local/koreader-ux-backup/audiomgrd.orig` |
@@ -207,8 +207,8 @@ cp /mnt/us/documents/kinamp.sh.bak /mnt/us/documents/kinamp.sh
 
 ### If Wi-Fi/SSH is flaky
 
-Around X/KinAMP sessions Wi-Fi can drop for 20–60 s. Retry port 3344 with
-`nc -w1 -G1 <kindle-ip> 3344`; `ping` often loses packets even when SSH works.
+Around X/KinAMP sessions Wi-Fi can drop for 20–60 s. Retry port 22 with
+`nc -w1 -G1 <kindle-ip> 22`; `ping` often loses packets even when SSH works.
 
 ## Debug logs
 

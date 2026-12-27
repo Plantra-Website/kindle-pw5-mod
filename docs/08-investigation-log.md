@@ -10,7 +10,7 @@ looks the way it does.
 - Two SSH jobs fought over ports and autostart (`koreader-ssh.conf`,
   `koreader-sshd.conf`, KOReader's own SSH plugin on 3333). Final: disable both
   upstart jobs, turn KOReader SSH plugin autostart off, run one keep-alive
-  dropbear from the `koreader.conf` hook on **3344**.
+  dropbear from the `koreader.conf` hook on port **3344** (later switched to the default port **22**; the iptables rule and `dropbear -p` were updated together).
 - `/etc/motd` (symlink to `/var/local/system/motd`) contained the stock
   NOTICE/ERROR rootfs banner which appeared as a popup/extra login output.
   Emptied; original backed up.

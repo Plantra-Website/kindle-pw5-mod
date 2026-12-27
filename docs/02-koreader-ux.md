@@ -79,7 +79,7 @@ in the repo copy). Relevant changes from the stock/earlier config:
 | `cre_header_*` (author/battery/chapter/clock/page/title) | `0` | Hide CRE running headers |
 | `auto_suspend_timeout_seconds` | `600` | Auto-suspend after 10 minutes idle. Requires the patched `powerd` (see `10-sleep-and-powerd.md`); Exit → Sleep uses the same verified suspend path. |
 | `screensaver_type` | `"readingprogress"` | Sensible sleep screen |
-| `SSH_autostart` / `SSH_port` | `false` / `3333` | KOReader's SSH plugin off; our dropbear is on 3344 |
+| `SSH_autostart` / `SSH_port` | `false` / `3333` | KOReader's SSH plugin off; our dropbear is on 22 |
 
 The resulting reader footer is a thin bar with page progress, percentage, time
 and battery.

@@ -22,7 +22,7 @@ keep you from re-discovering everything from scratch.
 | Build | `007-juno_17010003_malbec_bellatrix-435190` |
 | KOReader | `v2026.07.1` at `/mnt/us/koreader` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09` on 2026-12-26; `2-kindle-*` patches kept) |
 | Root | `root:x:0:0:root:/mnt/us/root:/bin/sh` (SSH via KOReader's bundled `dropbear`) |
-| Example IP | `<kindle-ip>:3344` (DHCP; may change — older notes used `.47`; Wi-Fi can be flaky for 20–60 s while X/KinAMP runs) |
+| Example IP | `<kindle-ip>:22` (DHCP; may change — older notes used `.47`; Wi-Fi can be flaky for 20–60 s while X/KinAMP runs) |
 | Swap | `/dev/zram0` 512 MiB compressed RAM swap (`lzo`, `vm.swappiness=60`), no disk swap — see `docs/11-memory-and-swap.md` |
 
 Rootfs is read-only by default. Run `mntroot rw` before touching `/etc` or `/usr`
@@ -34,7 +34,7 @@ and keep backups on `/mnt/us` or `/var/local`.
 |---|---|---|
 | Fast boot / splash | `/etc/upstart/splash` (stubs), `koreader.conf`, `koreader.sh` (skip pillow disable LIPC wait), `x.conf` (`start on manual_x`) | Boot straight into KOReader in ~20–21 s, no X, ~223–370 MB `MemAvailable` depending on state |
 | Boot chain | `jobman_recovery.conf.disabled`, `system_setup_after_shpm.conf` (`start on started system_setup`) | Remove third-party jobman recovery delay and keep Amazon setup chain running |
-| SSH | `koreader.conf` (dropbear on `:3344`, iptables), `/etc/motd` emptied | Early root SSH, no login NOTICE/ERROR popup |
+| SSH | `koreader.conf` (dropbear on `:22`, iptables), `/etc/motd` emptied | Early root SSH, no login NOTICE/ERROR popup |
 | Memory / swap | `koreader.conf`: early `/dev/zram0` reset + `disksize=536870912` + `mkswap`/`swapon`; `browser112/chrome112.sh` memory flags | 512 MiB compressed RAM swap (`lzo`, swappiness 60) ready before KOReader/Chromium; no disk swap (`/mnt/us` is FUSE/FAT-like); see `docs/11-memory-and-swap.md` |
 | KOReader UX | `patches/2-kindle-{home,quick-settings,frontlight-sysfs,exit-reboot}.lua`, `settings.reader.lua`, `settings/gestures.lua` | Kindle-like Home, Quick settings shade, sysfs frontlight, poweroff screen blank, tuned e-ink settings |
 | KinAMP launch | `/mnt/us/documents/kinamp.sh` wrapper, `x.conf` manual start | X runs only while KinAMP is open; closing KinAMP stops X and restarts KOReader |
@@ -129,7 +129,7 @@ Thumb call sequence are easier to get right that way.
   `MemAvailable` in the original idle snapshot (~350–370 MB observed later).
 - **Swap**: `/proc/swaps` shows `/dev/zram0` 512 MiB (`524284` kB), `lzo`,
   swappiness 60, 0 used at idle; no disk swap (`/mnt/us` is `fuse.fsp`).
-- **SSH**: `ssh -p 3344 root@<kindle-ip>` works early, no banner noise.
+- **SSH**: `ssh -p 22 root@<kindle-ip>` works early, no banner noise.
 - **KOReader**: Home = History cover grid ("Home / Recently read"), top-right
   corner tap opens Quick settings, sysfs frontlight slider persists to
   `/mnt/us/frontlight.conf`, Exit → Power off blanks the e-ink screen.

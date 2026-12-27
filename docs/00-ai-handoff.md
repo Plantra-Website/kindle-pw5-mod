@@ -12,8 +12,8 @@ not contain Amazon firmware, the jailbreak, credentials or books.
 | Model | Kindle Paperwhite 5 (`malbec` / `juno`) |
 | Firmware | `5.17.1.0.3` (`Kindle 5.17.1.0.3`) |
 | Kernel | `4.9.77-lab126` armv7l |
-| Access | Jailbroken root SSH on **TCP 3344** via KOReader's bundled `dropbear` (root password set on device, not in repo) |
-| Network example | `<kindle-ip>:3344` — DHCP; the IP can change (older docs/examples used `<kindle-ip>`) |
+| Access | Jailbroken root SSH on **TCP 22** (default SSH port) via KOReader's bundled `dropbear` (root password set on device, not in repo) |
+| Network example | `<kindle-ip>` — DHCP; the IP can change (older docs/examples used `<kindle-ip>` and SSH port `3344`) |
 | KOReader | `v2026.07.1` at `/mnt/us/koreader` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09` on 2026-12-26 per `version.log`; `2-kindle-*` patches preserved) |
 | Rootfs | Read-only by default; run `mntroot rw` before editing `/etc`, `/usr`, `/var/local`; `sync` before reboot |
 | Storage | `/dev/root` ext3 ~97% full (~16 MB free), `/var/local` ~95% full (~47 MB free), `/mnt/us` `fuse.fsp` ~25 GB free |
@@ -29,7 +29,7 @@ sources are stopped — do not remove them without understanding those effects.
 | Area | What is on the device | Where documented |
 |---|---|---|
 | Fast boot / splash | `/etc/upstart/splash` stubs suppress the boot splash bar only; `x.conf` is `start on manual_x`; jobman disabled; motd empty | `docs/01`, `device/etc/upstart/*` |
-| Early hook / RAM saver / SSH | `/etc/upstart/koreader.conf`: 512 MiB zram swap, iptables 3344, dropbear keep-alive loop, framework/bloat stop loop (keeps Bluetooth daemons), runs `koreader.sh` | `docs/01`, `docs/11` |
+| Early hook / RAM saver / SSH | `/etc/upstart/koreader.conf`: 512 MiB zram swap, iptables 22, dropbear keep-alive loop, framework/bloat stop loop (keeps Bluetooth daemons), runs `koreader.sh` | `docs/01`, `docs/11` |
 | KOReader UX | History = Home, Kindle-like Quick settings, sysfs frontlight, Exit → Power off (FBInk clear) / Reboot patches; `auto_suspend_timeout_seconds = 600`, `screensaver_type = "readingprogress"` | `docs/02`, `docs/03`, `device/mnt/us/koreader/patches/` |
 | Sleep / auto-suspend | `/usr/bin/powerd` patched at `0x14888` (`mov r0,#1; bx lr`) to skip the `pbisplash` framework check. Manual Exit → Sleep and auto-suspend both work; short power press wakes with frontlight/Wi-Fi/BT intact | `docs/10` |
 | Memory / swap | `/dev/zram0` 512 MiB compressed RAM swap (`lzo`), swappiness 60, no disk swap; created by the early hook before KOReader | `docs/11` |
@@ -91,6 +91,10 @@ Stock backups on device: `/mnt/us/backups/powerd.orig`,
    `/mnt/us/KinAMP/.navidrome.conf` or server credentials.
 10. **Backup first.** Rootfs changes need `mntroot rw`; copy originals to
     `/mnt/us/backups/` or `/var/local/koreader-ux-backup/` and `sync`.
+11. **SSH is on default port 22 now.** The firewall's INPUT policy is `DROP`, so
+    `koreader.conf` must open the same TCP port it passes to `dropbear -p`
+    (currently `22`). Older revisions used `3344`; the archived legacy boot
+    trace and investigation log still mention that historical port.
 
 ## Chromium 112 source-build notes (in progress / not yet installed)
 
@@ -115,7 +119,7 @@ validate on stock Y8 Xorg the same way as the current binary.
 
 ```sh
 IP=<kindle-ip>   # adjust for DHCP
-ssh -p 3344 root@$IP '
+ssh -p 22 root@$IP '
   date; cat /proc/uptime
   echo reader=$(pidof reader.lua)
   echo bpp=$(cat /sys/class/graphics/fb0/bits_per_pixel)

@@ -182,7 +182,7 @@ connect the headset.)
 
 ```sh
 python3 tools/make_test_tones.py --outdir tones
-scp -P 3344 tones/test_left_channel.wav tones/test_right_channel.wav \
+scp -P 22 tones/test_left_channel.wav tones/test_right_channel.wav \
     root@<kindle-ip>:/mnt/us/music/testing/
 ```
 
@@ -194,8 +194,8 @@ ear only**. Play `test_right_channel.wav`: **right ear only**. While a tone is
 playing, confirm the runtime state:
 
 ```sh
-scp -P 3344 tools/verify_bt_stereo.lua root@<kindle-ip>:/tmp/
-ssh -p 3344 root@<kindle-ip> \
+scp -P 22 tools/verify_bt_stereo.lua root@<kindle-ip>:/tmp/
+ssh -p 22 root@<kindle-ip> \
   '/mnt/us/koreader/luajit /tmp/verify_bt_stereo.lua $(pidof btmanagerd)'
 ```
 
