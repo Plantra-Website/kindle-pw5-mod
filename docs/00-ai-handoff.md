@@ -16,7 +16,8 @@ not contain Amazon firmware, the jailbreak, credentials or books.
 | Network | Wi-Fi DHCP address (use `<kindle-ip>` in examples; IP can change); SSH on default TCP port 22 (older revisions used `3344`) |
 | KOReader | `v2026.07.1` at `/mnt/us/koreader` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09` on 2026-12-26 per `version.log`; `2-kindle-*` patches preserved) |
 | Rootfs | Read-only by default; run `mntroot rw` before editing `/etc`, `/usr`, `/var/local`; `sync` before reboot |
-| Storage | `/dev/root` ext3 ~97% full (~16 MB free), `/var/local` ~95% full (~47 MB free), `/mnt/us` `fuse.fsp` ~25 GB free |
+| Storage | `/dev/root` ext3 ~97% full (~16 MB free); `/mnt/us` `fuse.fsp` ~25 GB free; `/var/local` kept mostly free (~70 MB used / ~853 MB free after moving browser chroot) |
+| Browser chroot | `/var/local/browser112` is a mountpoint for a 2 GiB ext4 loop image at `/mnt/us/browser112.img` (mounted at boot by `koreader.conf`); freeing `/var/local` for rootfs-needed files |
 | `device/` tree | Exact copies of edited files; `device/etc/upstart/koreader.conf` → `/etc/upstart/koreader.conf`; `settings.reader.lua` has `device_id` redacted |
 
 The device is intentionally **framework-less**: no Amazon home/X at boot, early

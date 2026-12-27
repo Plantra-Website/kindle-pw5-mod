@@ -74,6 +74,11 @@ task
 script
     # Enlarge compressed RAM swap for Chromium 112
     swapoff /dev/zram0 2>/dev/null; echo 1 > /sys/block/zram0/reset 2>/dev/null; echo 536870912 > /sys/block/zram0/disksize 2>/dev/null; mkswap /dev/zram0 >/dev/null 2>&1; swapon /dev/zram0 2>/dev/null
+    # Mount the browser112 chroot from an ext4 image on /mnt/us to keep /var/local free
+    mkdir -p /var/local/browser112
+    if [ -f /mnt/us/browser112.img ]; then
+        mountpoint -q /var/local/browser112 || mount -t ext4 -o loop,rw,noatime /mnt/us/browser112.img /var/local/browser112 2>/dev/null
+    fi
     iptables -C INPUT -p tcp --dport 22 -m conntrack --ctstate NEW,ESTABLISHED -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p tcp --dport 22 -m conntrack --ctstate NEW,ESTABLISHED -j ACCEPT 2>/dev/null
     nohup /bin/sh -c 'while true; do cd /mnt/us/koreader 2>/dev/null && ./dropbear -E -R -p 22 -n >>/tmp/sshd-koreader.err 2>&1; sleep 5; done' >/dev/null 2>&1 &
     nohup setsid /bin/sh -c '
@@ -98,6 +103,11 @@ Key points:
 - First line resets `/dev/zram0` and enables **512 MiB compressed RAM swap**
   (`disksize=536870912`) before KOReader/Chromium start. There is no disk swap;
   see `11-memory-and-swap.md` for verification, resizing, and tradeoffs.
+- Next block mounts `/mnt/us/browser112.img` (2 GiB ext4 loop image) at
+  `/var/local/browser112`, so the ~800 MB browser chroot lives on the 25 GB user
+  partition and `/var/local` stays mostly free for rootfs-required files.
+  The image is created with `dd`+`mkfs.ext4`; create/move backup details are in
+  `docs/00-ai-handoff.md`. Boot mount is verified after reboot.
 - `iptables` INPUT rule opens TCP 22 (the default SSH port; needed because the
   stock firewall policy is DROP). Keep this port number identical to the
   `dropbear -p` flag below. Older revisions used 3344.
