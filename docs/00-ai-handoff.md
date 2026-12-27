@@ -13,7 +13,7 @@ not contain Amazon firmware, the jailbreak, credentials or books.
 | Firmware | `5.17.1.0.3` (`Kindle 5.17.1.0.3`) |
 | Kernel | `4.9.77-lab126` armv7l |
 | Access | Jailbroken root SSH on **TCP 22** (default SSH port) via KOReader's bundled `dropbear` (root password set on device, not in repo) |
-| Network example | `<kindle-ip>` — DHCP; the IP can change (older docs/examples used `<kindle-ip>` and SSH port `3344`) |
+| Network | Wi-Fi DHCP address (use `<kindle-ip>` in examples; IP can change); SSH on default TCP port 22 (older revisions used `3344`) |
 | KOReader | `v2026.07.1` at `/mnt/us/koreader` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09` on 2026-12-26 per `version.log`; `2-kindle-*` patches preserved) |
 | Rootfs | Read-only by default; run `mntroot rw` before editing `/etc`, `/usr`, `/var/local`; `sync` before reboot |
 | Storage | `/dev/root` ext3 ~97% full (~16 MB free), `/var/local` ~95% full (~47 MB free), `/mnt/us` `fuse.fsp` ~25 GB free |
@@ -118,7 +118,7 @@ validate on stock Y8 Xorg the same way as the current binary.
 ## Quick verification from SSH
 
 ```sh
-IP=<kindle-ip>   # adjust for DHCP
+IP=<kindle-ip>   # replace with your Kindle's DHCP address
 ssh -p 22 root@$IP '
   date; cat /proc/uptime
   echo reader=$(pidof reader.lua)

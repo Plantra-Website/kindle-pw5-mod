@@ -5,7 +5,7 @@ right-only test WAV. The mixer/ring buffers looked stereo, yet the headset got
 duplicated left-channel audio.
 
 Final result: left-only WAV plays only in the left ear, right-only only in the
-right ear, including on the WH-CH720N (`AA:BB:CC:DD:EE:FF`).
+right ear, including on the WH-CH720N.
 
 Audio path on this Kindle:
 

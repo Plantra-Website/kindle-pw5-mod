@@ -82,7 +82,7 @@ auto-suspend), with an idle KOReader running:
    `wakeupFromSuspend fparam=163`, `outOfScreenSaver fparam=1`.
 5. KOReader logs `Restoring user input handling`; screen redraws, frontlight
    sysfs brightness is restored (e.g. `fp9966-bl1/brightness = 1804`), Wi-Fi is
-   back (`wlan0 = <kindle-ip>`), and `btmanagerd`, `acsbtfd`, `wmt_service`,
+   back (SSH reachable again), and `btmanagerd`, `acsbtfd`, `wmt_service`,
    `audiomgrd` are all still alive. `powerd_test -s` returns to `Active`.
 
 ## Auto-suspend and wake alarms

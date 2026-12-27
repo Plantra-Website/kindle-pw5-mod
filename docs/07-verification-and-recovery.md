@@ -8,7 +8,7 @@ Status reflects what was tested during the original work; items marked
 ### SSH / boot
 
 - [x] Root SSH on port 22 works early after boot:
-  `ssh -p 22 root@<kindle-ip>` (DHCP example; the IP may change).
+  `ssh -p 22 root@<kindle-ip>` (replace with the Kindle's DHCP address).
 - [x] Login output is clean (no NOTICE/ERROR banner; `wc -c /etc/motd` == 0).
 - [x] After reboot: `reader.lua` running at ~20–21 s uptime, no `Xorg`/`awesome`,
       `MemAvailable` ≈ 223 MB.

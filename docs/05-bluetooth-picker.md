@@ -114,9 +114,9 @@ lipc-set-prop -s com.lab126.btfd Disconnect AA:BB:CC:DD:EE:FF
 lipc-get-prop -i com.lab126.btfd BTstate
 ```
 
-Devices paired during testing: WH-CH720N `AA:BB:CC:DD:EE:FF`, JBL Charge 5
-`AA:BB:CC:DD:EE:FF`, MPOW-059 `AA:BB:CC:DD:EE:FF` (auto-reconnect may try one
-of the others first; repeat Connect or turn BT off/on if needed).
+Devices paired during testing: WH-CH720N, JBL Charge 5, MPOW-059
+(auto-reconnect may try one of the others first; repeat Connect or turn BT
+off/on if needed).
 
 ## Caveats
 

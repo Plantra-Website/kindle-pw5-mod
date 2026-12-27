@@ -22,7 +22,7 @@ keep you from re-discovering everything from scratch.
 | Build | `007-juno_17010003_malbec_bellatrix-435190` |
 | KOReader | `v2026.07.1` at `/mnt/us/koreader` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09` on 2026-12-26; `2-kindle-*` patches kept) |
 | Root | `root:x:0:0:root:/mnt/us/root:/bin/sh` (SSH via KOReader's bundled `dropbear`) |
-| Example IP | `<kindle-ip>:22` (DHCP; may change — older notes used `.47`; Wi-Fi can be flaky for 20–60 s while X/KinAMP runs) |
+| Network | Wi-Fi DHCP address (use `<kindle-ip>` in examples); SSH on default TCP port 22; Wi-Fi can be flaky for 20–60 s while X/KinAMP runs |
 | Swap | `/dev/zram0` 512 MiB compressed RAM swap (`lzo`, `vm.swappiness=60`), no disk swap — see `docs/11-memory-and-swap.md` |
 
 Rootfs is read-only by default. Run `mntroot rw` before touching `/etc` or `/usr`
@@ -135,7 +135,7 @@ Thumb call sequence are easier to get right that way.
   `/mnt/us/frontlight.conf`, Exit → Power off blanks the e-ink screen.
 - **KinAMP**: Bluetooth button opens picker; closing KinAMP stops X and returns
   to KOReader.
-- **Stereo**: with WH-CH720N (`AA:BB:CC:DD:EE:FF`), left-only test tone plays
+- **Stereo**: with WH-CH720N, left-only test tone plays
   only in the left ear and right-only tone only in the right ear; runtime
   checks show `sampling_freq=48000, num_channel=2, bit_per_sample=16` and SBC
   `channels=2, mode=2 (Stereo)`.
