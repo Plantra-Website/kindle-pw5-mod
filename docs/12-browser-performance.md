@@ -249,8 +249,13 @@ test; no on-disk `/mnt/wfm` blob was modified):
    9-frame test was clean, reloaded an 8-frame copy; A2 duration dropped to
    **121.3–122.4 ms** (~14% faster than 10 frames, ~8.2 Hz theoretical); DU/GC16/
    AUTO/P2SW unchanged; final GC16 ~426 ms; original reloaded afterwards and
-   verified. This is a real break below the ~143 ms A2 floor by truncating two
-   waveform frames.
+   verified. The white-page check after this test showed no significant
+   ghosting.
+6. **A2 custom frame count 10→7 (temp zone 7 only):** after the 8-frame
+   white-page check was clean, reloaded a 7-frame copy; A2 duration dropped to
+   **108.5 ms** (~25% faster than 10 frames, ~9.2 Hz theoretical); DU/GC16/AUTO/
+   P2SW unchanged; final GC16 ~428 ms; original reloaded afterwards and a white
+   page left for visual inspection. Awaiting visual check.
 
 Test procedure for visual checks: after each waveform probe, stop KOReader
 (do not let it redraw), keep the original waveform loaded, and run
@@ -260,12 +265,11 @@ ghosting/banding. Restart KOReader with `/sbin/start koreader` after inspection.
 
 Safety caveats for custom waveform frames: reducing frame count truncates the
 last drive phases and can leave incomplete pigment migration, ghosting, DC
-imbalance or retention. The 10→9 A2 test was visually clean after its probe and
-GC16 restore; the 10→8 A2 test is awaiting visual check. Both were only in temp
-zone 7 and only for short probe bursts; the modified waveform is **not active**
-in normal use. Any further reduction (e.g. 7 frames), stress/recovery, and
-applying across all temp zones wait for the visual check and a dedicated
-stress test.
+imbalance or retention. The 10→9 and 10→8 A2 white-page checks were visually
+clean; the 10→7 A2 white-page check is pending. All were only in temp zone 7
+and only for short probe bursts; the modified waveform is **not active** in
+normal use. Any further reduction (e.g. 6 frames), stress/recovery, and applying
+across all temp zones wait for the visual check and a dedicated stress test.
 
 ## Video benchmark results
 
@@ -391,8 +395,8 @@ for all ≥100k px.
 - Test media lives at `/mnt/us/videos/`:
   `BadApple_full_960x720_60fps_H264_AAC.mp4`,
   `BadApple_full_616x462_30fps_VP8_Vorbis.webm`, and `player.html`.
-- Custom waveform experiments: A2 10→9 (~131 ms) visually clean; A2 10→8
-  (~122 ms) awaiting visual check. Next if 8 frames is clean: try 7 frames with
-  short burst + GC16 recovery, then stress/retention test; only after that
-  consider applying across all temp zones and integrating with `eink_tune`
-  (with easy rollback to the original blob).
+- Custom waveform experiments: A2 10→9 (~131 ms) and 10→8 (~122 ms) visually
+  clean; A2 10→7 (~108 ms) awaiting white-page visual check. Next if 7 frames is
+  clean: try 6 frames with short burst + GC16 recovery, then stress/retention
+  test; only after that consider applying across all temp zones and integrating
+  with `eink_tune` (with easy rollback to the original blob).
