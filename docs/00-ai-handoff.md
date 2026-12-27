@@ -175,6 +175,7 @@ matching the table above; settings `auto_suspend_timeout_seconds = 600`,
 - `docs/09-navidrome.md` — Navidrome streaming in KinAMP
 - `docs/10-sleep-and-powerd.md` — powerd pbisplash fix + suspend/resume
 - `docs/11-memory-and-swap.md` — zram swap, resizing, Chromium memory flags
+- `docs/12-browser-performance.md` — measured browser/video fps, damage/paint path, optimization roadmap
 - `README.md` — summary table, repo map, patch recipes
 - `LICENSE` — GNU GPL v3.0-or-later for this repo's original content
 - `ATTRIBUTION.md` + `LICENSES/` — KinAMP (GPL-3.0), KOReader (AGPL-3.0),

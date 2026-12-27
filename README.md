@@ -65,6 +65,7 @@ docs/08-investigation-log.md           dead ends / lessons learned
 docs/09-navidrome.md                   Navidrome/Subsonic streaming browser in the KinAMP plugin
 docs/10-sleep-and-powerd.md            powerd pbisplash fix, suspend/resume verification, auto-suspend/RTC notes
 docs/11-memory-and-swap.md             zram 512 MiB swap, inspection, resizing, Chromium memory flags, no-disk-swap notes
+docs/12-browser-performance.md         measured browser/video fps, damage/paint path, optimization roadmap
 docs/legacy_boot_timeline_sample.txt   one old boot trace kept for reference
 
 LICENSE                                GNU GPL v3.0-or-later for this repo's original content
