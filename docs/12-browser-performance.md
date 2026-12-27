@@ -114,3 +114,42 @@ Checked in Chromium `112.0.5615.49` source:
 - Full-width video (1232×924 physical) on this panel/CPU: ~9 fps, regardless of
   codec; 960×720@60 fps is far too heavy—transcode to 480×360/24 fps WebM (or
   H.264 after rebuild) and/or show it at half-width.
+
+## Panel / update path: PW5 is MediaTek hwtcon_v2 (not MXC EPDC)
+
+Follow-up investigation (2026-12-27):
+
+- `fb0` is `/sys/devices/platform/14000000.hwtcon_v2`
+  (`compatible = mediatek,hwtcon_v2`), driver `hwtcon_v2`; the waveform is
+  `/mnt/wfm/waveform_to_use/400_B158_HLD801_ED068KC5C6_TC.bin.gz`. This is
+  MediaTek hwtcon, **not** the older Kindle MXC/EPDC v1 stack, so MXC-specific
+  constants/names (e.g. `WFM_A2`/`WFM_DU` timings quoted for MXC) do not map
+  1:1. Kernel log shows
+  `HWTCON WARN collision task ... inserted after its LUT dependency has been
+  released ...` — real LUT/queue contention exists in this driver.
+- FBInk (KOReader's bundled binary) explicitly supports MediaTek paths
+  (`MXCFB_SEND_UPDATE_MTK`, `FBIO_EINK_UPDATE_DISPLAY_AREA`,
+  `FBIO_EINK_UPDATE_DISPLAY`) and `-W/--waveform` modes `A2, DU, GL16, GC16,
+  AUTO` (and more on some Kindles). This is the knob for **KOReader/FBInk**
+  updates, not for Chromium.
+- Xorg's `mtk_drv.so` is a tiny (~18 KB) fbdev driver: its ioctl calls are
+  generic fbdev ones (`0x4600`/`0x4601`/`0x4602`/`0x4611` =
+  `FBIOGET_VSCREENINFO`, `FBIOPUT_VSCREENINFO`, `FBIOGET_FSCREENINFO`,
+  `FBIOBLANK`) plus the EPDC format/rotate setup. It does **not** call
+  `MXCFB_SEND_UPDATE*` or waveform/region update ioctls; waveform selection and
+  kernel update scheduling for the browser are out of Xorg's hands.
+
+Implications:
+- FBInk waveform selection, FBInk DRAM shadow/dirty-rect diffing and
+  marker/coalescing would optimize KOReader UI/screensaver updates, but not
+  the Chromium → Xorg → `hwtcon_v2` path.
+- Chromium already sends only the damage rectangle via MIT-SHM and rasterizes
+  directly to 8-bit `kGray_8`. To apply MTK waveform selection (DU/A2 +
+  periodic GC16), marker pipelining, shadow-diffing or frame coalescing to the
+  browser, we'd need either a patched/alternative Xorg fbdev driver that
+  submits hwtcon updates, or a custom Chromium Ozone/display presenter that
+  talks to `hwtcon_v2`/FBInk directly — a much bigger project than flag
+  tuning. Before attempting it, profile the split between Chromium raster time,
+  X11 submit time, and hwtcon completion time, and benchmark FBInk waveform
+  timings (DU/A2 vs GC16) on a small rect to confirm what the PW5 driver
+  actually honors.
