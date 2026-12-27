@@ -148,16 +148,24 @@ Thumb call sequence are easier to get right that way.
   on-demand 8-bit Y8 Xorg session with the on-screen keyboard anchored at the
   bottom; closing Chromium stops X and returns to KOReader.
 
-## Notes before sharing / reusing
+## Reuse / fork notes (what is intentionally not in this repo)
 
-- `device/mnt/us/koreader/settings.reader.lua` is the real user config; `device_id`
-  has been redacted in this repo. Check for personal paths before publishing.
-- No passwords/SSH keys are included. The SSH examples use an `SSH_ASKPASS`
-  helper or keys of your own.
-- `/mnt/us/koreader/plugins/kinamp.koplugin/` is the existing KOReader plugin
-  for the background player; its original copy is backed up on the Kindle at
-  `/var/local/koreader-ux-backup/kinamp.koplugin-orig`, and the modified
-  Navidrome version is in `navidrome/` (credentials in
-  `/mnt/us/KinAMP/.navidrome.conf` are intentionally not in this repo).
-- Test on a device you can recover; keep the stock backups listed in
-  `docs/07-verification-and-recovery.md`.
+This is a public reference/handoff repo, not a backup of one person's Kindle:
+
+- `device/mnt/us/koreader/settings.reader.lua` is a sanitized copy of the
+  device's KOReader config (`device_id` redacted). Reading history, library
+  files, personal paths and other per-device state stay on the Kindle. If you
+  publish your own fork, review it for personal paths, IDs or MAC addresses.
+- No credentials are included: root/SSH password, SSH host/user keys, Wi-Fi
+  config, `/mnt/us/KinAMP/.navidrome.conf` (Navidrome URL/user/password/token),
+  or build-server credentials. SSH examples expect your own key or an
+  `SSH_ASKPASS` helper; keep those files out of forks.
+- KinAMP Navidrome plugin: the base plugin lives at
+  `/mnt/us/koreader/plugins/kinamp.koplugin/` on the device (original backup
+  `/var/local/koreader-ux-backup/kinamp.koplugin-orig`); the modified Navidrome
+  version is in `navidrome/` and `device/mnt/us/koreader/plugins/kinamp.koplugin/`.
+  Its config exists only on the device at `/mnt/us/KinAMP/.navidrome.conf`.
+- Stock binary/rootfs backups referenced in `docs/07-verification-and-recovery.md`
+  live on the Kindle (`/mnt/us/backups/`, `/var/local/koreader-ux-backup/`), not
+  in git (except tiny text copies). Keep them current before patching, and test
+  on a device you can recover.
