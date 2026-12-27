@@ -168,7 +168,42 @@ framebuffer pixels changed between updates so each update is a real transition.
   does not make a single full-frame video update faster than ~143 ms, but it
   means IGL's one-in-flight wait is an architectural limitation for disjoint
   regions; a custom updater could batch them.
+- **Overlapping/preemption probe (same 300×300 rect, changed content):**
+  - scheme 2 (QUEUE_AND_MERGE), back-to-back A2→A2: both markers reported at
+    ~143 ms — the driver merged/collapsed them into one waveform window, not
+    two refreshes.
+  - scheme 2, second A2 sent 70 ms after the first: marker 1 at ~142 ms,
+    marker 2 at ~366 ms; no preemption/replacement. A2→DU at 70 ms behaved the
+    same (~142 ms / ~367 ms).
+  - scheme 1, back-to-back A2→A2: both markers at ~26 ms (collapsed/void-like;
+    not a real 26 ms transition). At 70 ms delay: ~145 ms / ~368 ms.
+  - Conclusion: an active A2 waveform is not preempted by a later overlapping
+    SEND; overlapping updates queue (or merge if identical and simultaneous).
+    Only disjoint regions overlap. Breaking the ~143 ms floor would require
+    changing the waveform LUT/panel drive, not ioctl sequencing.
 - `rAF` is the page/JS loop rate, **not** the panel refresh rate.
+
+### Kernel / procfs debug-knob audit (read-only)
+
+- `/proc/eink/waveform/human_version` reports
+  `400_B158_HLD801_ED068KC5C6_TC`; `/proc/hwtcon/temp` reported
+  `temp:21 temp_zone:7`.
+- `/proc/hwtcon/` exposes `cmd`, `error`, `fiti`, `lut_info`, `record`,
+  `reserved_buf`, `temp` (root-only). `lut_info`/`record`/`fiti` read as
+  `(null)` at normal log level; `error` holds buffer-layout diagnostics
+  (`fb`, `img`, `temp img`, `wb`, waveform buffers); `cmd` accepts the waveform
+  reload path (`echo reload [waveform_path] > /proc/hwtcon/cmd`).
+- Module parameters: `waveform_path=/mnt/wfm/waveform_to_use/...` and
+  `enable_debug_img_buffer=N`. No phase-duration/timing/overdrive parameter is
+  exposed.
+- `hwtcon_v2.ko` has internal `debug_*` test symbols (register poke, checksum,
+  LUT TCON test, collision simulation, etc.) and an `update_flags` low-byte
+  branch (`auto_waveform_replacement`), but no writable sysfs/procfs knob for
+  waveform phase length was found. The actual `400_B158...` waveform blob lives
+  on the unmounted `/mnt/wfm` partition; `/data/init_bin/wf_lut.gz` is a generic
+  `400_B010...` LUT, not the active panel blob. No LUT bytes were modified.
+- Only `/dev/fb0` SEND/WAIT ioctls were used for the probes; final full GC16
+  refresh was issued after stress updates.
 
 ## Video benchmark results
 
@@ -261,6 +296,10 @@ for all ≥100k px.
   IGL's wait thread serializes them; a custom updater would be needed for that
   specific UI/compositor case. It does not raise single-rect full-frame rate.
   IGL itself has no poll/env tunable and is event-driven.
+- **Custom waveform LUT / shortened drive phases:** not attempted. Read-only
+  audit found no runtime phase/timing knob; would require panel/LUT
+  reverse-engineering and risks DC imbalance, retention or driver hangs. The
+  active `400_B158...` waveform blob was not accessed/modified.
 - **Temporal blending / perceptual smoothing:** not implemented or visually
   evaluated; needs a human viewing test and risks extra ghosting.
 - **Background timer cleanup:** not implemented; cleanup runs on the next
