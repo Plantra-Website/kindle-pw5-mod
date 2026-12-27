@@ -103,7 +103,7 @@ Key points:
 - First line resets `/dev/zram0` and enables **512 MiB compressed RAM swap**
   (`disksize=536870912`) before KOReader/Chromium start. There is no disk swap;
   see `11-memory-and-swap.md` for verification, resizing, and tradeoffs.
-- Next block mounts `/mnt/us/browser112.img` (2 GiB ext4 loop image) at
+- Next block mounts `/mnt/us/browser112.img` (1 GiB ext4 loop image) at
   `/var/local/browser112`, so the ~800 MB browser chroot lives on the 25 GB user
   partition and `/var/local` stays mostly free for rootfs-required files.
   The image is created with `dd`+`mkfs.ext4`; create/move backup details are in
