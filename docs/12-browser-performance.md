@@ -283,8 +283,9 @@ test; no on-disk `/mnt/wfm` blob was modified):
    for 300 s: **2101 A2 updates + 91 AUTO cleanups**, 0 timeouts, 0 send
    failures; A2 107.2–117.6 ms (avg 110.3 ms), AUTO cleanup 330.9–336.9 ms
    (avg 333.9 ms). Original waveform reloaded at 17:41:21; two full-screen GC16
-   white refreshes (~425 ms each) left the white page for visual inspection.
-   Awaiting the user's visual check before deciding on the 10-minute stage.
+   white refreshes (~425 ms each) ran from the test script, then two additional
+   visible GC16 white flashes (~425 ms each) were issued on request. With four
+   GC16 passes total, the user confirmed the white page was clear.
 
 Test procedure for visual checks: after each waveform probe/stress stage, stop
 KOReader (do not let it redraw), keep the original waveform loaded, and run
@@ -296,12 +297,14 @@ Stress stages: 1, 2, 5 and 10 minutes of continuous full-screen A2 updates with
 a 24-frame AUTO cleanup pattern, each followed by original-waveform reload,
 white-page GC16 and visual check. The 1-minute stage produced minor temporary
 burn-in that cleared after two extra GC16 refreshes; the 2-minute stage was
-clean after four GC16 refreshes total; the 5-minute stage has completed
-(2101 A2 updates, 0 timeouts) and awaits its white-page check. The 10-minute
-stage and any 6-frame test are on hold until that check. The stress pattern
-(every pixel transitioning on every frame) is far harsher than normal
-browser/text use; if retention grows with duration rather than clearing after
-recovery refreshes, stop and do not promote 7 frames.
+clean after four GC16 refreshes total; the 5-minute stage (2101 A2 updates,
+0 timeouts) was also clean after four GC16 refreshes total. The 10-minute stage
+is optional/not yet run; retention is temporary and clears with extra GC16
+passes, so a periodic double-GC16 cleanup policy is a promising mitigation to
+test before pushing to 6 frames. The stress pattern (every pixel transitioning
+on every frame) is far harsher than normal browser/text use; if retention grows
+with duration rather than clearing after recovery refreshes, stop and do not
+promote 7 frames.
 
 Safety caveats for custom waveform frames: shortening A2 removes active drive
 pulses after 9 frames and can leave incomplete pigment migration, ghosting, DC
@@ -441,8 +444,8 @@ for all ≥100k px.
   (~108 ms) short-burst checks were visually clean. The 7-frame 1-minute
   full-screen stress test left minor burn-in that cleared after extra GC16
   refreshes; the 2-minute stage was clean after four white GC16 passes; the
-  5-minute stage has completed (2101 A2 updates, 0 timeouts, original waveform
-  restored, two white GC16 refreshes) and awaits visual check. Next: confirm
-  5-minute white page, decide whether 10-minute is needed, then consider a
-  periodic double-GC16 cleanup policy, 6 frames, all temp zones and `eink_tune`
+  5-minute stage passed (2101 A2 updates, 0 timeouts, original waveform
+  restored, white page clear after four GC16 refreshes). Next: decide whether
+  the optional 10-minute 7-frame stage is worth running, and test a periodic
+  double-GC16 cleanup policy plus 6 frames; then all temp zones and `eink_tune`
   integration (with easy rollback to the original blob).
