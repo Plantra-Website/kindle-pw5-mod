@@ -67,7 +67,7 @@ local NON_BOOK_EXTS = {
     gif = true, html = true, htm = true, css = true, js = true, json = true,
     lua = true, conf = true, txt = false,
     tar = true, gz = true, tgz = true, zip = true, xz = true, bz2 = true,
-    zst = true, "7z" = true, rar = true,
+    zst = true, ["7z"] = true, rar = true,
 }
 local orig_isItemMatch = FileManagerHistory.isItemMatch
 function FileManagerHistory:isItemMatch(item)
