@@ -56,8 +56,9 @@ Key facts:
   `WAIT_FOR_ANY_UPDATE_COMPLETE` (`0xc0044637`) for that marker; the next queued
   SEND happens only after the wait returns. It does not use per-marker
   `WAIT_FOR_UPDATE_COMPLETE` on the hot path. Trace examples: half-width A2 wait
-  median ~115 ms, next SEND median ~4 ms after wait return; full-width A2 wait
-  median ~119–142 ms (varies), next SEND ~15–28 ms after wait return.
+  median ~115 ms in earlier runs (isolated probe ~143 ms at current temperature),
+  next SEND median ~4 ms after wait return; full-width A2 wait median
+  ~119–142 ms (varies), next SEND ~15–28 ms after wait return.
 - `hwtcon_v2` keeps an `update_flags` low byte (`priv+0x1298`). **KOReader leaves
   it set to 1 after startup/restart.** When bit 0 is set,
   `store_completed_markers()` / `complete_markers_avail()` skip completion
@@ -135,19 +136,39 @@ truly small update arrives first.
 All with `update_flags` cleared. `SEND` submit time is typically 0.1–5 ms
 (worst observed ~22 ms); the wait is waveform completion.
 
-| Waveform (partial, `umode=0`) | Measured completion | Notes |
-|---|---:|---|
-| AUTO (`257`) | ~292 ms | full-screen GC16 flash ~365 ms |
-| A2 (`6`) | ~115 ms (observed 113–142 ms) | 1-bit; needs `FORCE_MONOCHROME` (0x2) |
-| DU (`1`) | ~210 ms | grayscale |
-| DU4 (`7`) | ~905 ms | unexpectedly slow; avoid |
+### Isolated `/dev/fb0` probe (no X/IGL) — current kernel floor
 
-Panel completion time is dominated by the waveform LUT and is largely
-independent of rect area over 0.28–2 MP (e.g. full-screen A2 ~113 ms vs
-616×462 A2 ~115 ms). Chromium CPU raster/compositing does scale with area.
-IGL serializes one in-flight update per completion, so panel update rate is
-roughly `1 / waveform_duration` (~8.5 updates/s A2, ~3.4/s AUTO). `rAF` is the
-page/JS loop rate, **not** the panel refresh rate.
+A standalone static ARM binary submits `MXCFB_SEND_UPDATE_MTK` directly and
+waits on `WAIT_FOR_ANY_UPDATE_COMPLETE`. It was run with KOReader/X stopped,
+`update_flags = 0x80000000`, update scheme 1 (queue) or 2 (queue+merge), and
+framebuffer pixels changed between updates so each update is a real transition.
+
+| Waveform (partial, `umode=0`) | Changed content completion | Notes |
+|---|---:|---|
+| A2 (`6`) | **142.6–149.1 ms for every size 48×48 … 1236×1648** | 1-bit; `FORCE_MONOCHROME` (0x2). True waveform floor; no small-rect shortcut |
+| A2, same content repeated | **24.6 ms** (first changed was 143.2 ms) | driver treats unchanged update as a fast void/no-op; this is not a real 40–50 fps waveform |
+| AUTO (`257`) | **237 ms** (48×48, 96×74); **331–334 ms** (616×462, 1236×1648) | small rect gets shorter AUTO waveform, large uses longer |
+| DU (`1`) | **237 ms** for 48×48, 616×462, and full screen | grayscale; area-independent |
+| DU4 (`7`) | ~905 ms | unexpectedly slow; avoid |
+| full GC16 flash (1236×1648) | ~365–426 ms | observed range |
+
+- A2 completion is **not area-dependent** in the real-change case. Earlier
+  IGL-trace values like 18–25 ms for 96×74 updates were void/no-content-change
+  updates (the driver returns those quickly), not evidence of a 40–50 fps
+  small-rect ceiling. A tiny *changed* A2 rect still takes ~143 ms.
+- Panel update rate for real changed content is roughly `1 / waveform_duration`
+  (~7 Hz for ~143 ms A2; ~4.2 Hz for ~237 ms DU/small-AUTO; ~3 Hz for ~332 ms
+  large-AUTO). Earlier 113–115 ms A2 values at lower temperature/other runs
+  correspond to ~8.7 Hz; temperature/waveform timing varies the floor.
+- **Concurrent disjoint updates:** two changed 300×300 updates at opposite
+  corners submitted back-to-back both completed at **158–170 ms** (scheme 1 and
+  scheme 2 both; vs ~2×143 ms if serialized), while one merged 1200×1500
+  bounding rect took **149–152 ms**. The kernel accepts a second SEND while the
+  first is active and overlaps disjoint regions in one waveform window. This
+  does not make a single full-frame video update faster than ~143 ms, but it
+  means IGL's one-in-flight wait is an architectural limitation for disjoint
+  regions; a custom updater could batch them.
+- `rAF` is the page/JS loop rate, **not** the panel refresh rate.
 
 ## Video benchmark results
 
@@ -230,9 +251,18 @@ for all ≥100k px.
 - **zram 1 GiB / stopping Bluetooth/audio daemons:** no memory pressure
   (512 MiB zram with ~12 kB idle swap use; ~358 MB MemAvailable idle) and no
   evidence these affect paint; not changed.
-- **Pipelining IGL waits:** not implemented. IGL has no poll/env tunable and is
-  event-driven; half-width A2 next SEND is only ~4 ms after wait return, so the
-  recoverable gap is small and overlapping updates risk LUT collisions/ghosting.
+- **Spatial slicing / small-rect fast path:** ruled out for real content changes;
+  the isolated probe shows A2 changed content takes ~143–149 ms at every size
+  from 48×48 to full screen. 18–25 ms only occurs for unchanged/void updates.
+  Disjoint updates can overlap in the kernel (see probe), but a single full-frame
+  video update cannot beat the ~143 ms A2 floor by splitting.
+- **Pipelining IGL waits for disjoint updates:** not implemented. The kernel
+  overlaps disjoint sends (~158–170 ms for two vs ~2×143 ms serialized), but
+  IGL's wait thread serializes them; a custom updater would be needed for that
+  specific UI/compositor case. It does not raise single-rect full-frame rate.
+  IGL itself has no poll/env tunable and is event-driven.
+- **Temporal blending / perceptual smoothing:** not implemented or visually
+  evaluated; needs a human viewing test and risks extra ghosting.
 - **Background timer cleanup:** not implemented; cleanup runs on the next
   SEND/damage to avoid marker races with IGL.
 
@@ -240,7 +270,10 @@ for all ≥100k px.
 
 - Idle/static page: ~60 fps rAF loop, no panel refresh when nothing changes.
 - Small updating region 616×462: Chromium loop ~37–44 fps; with A2 panel refreshes
-  ~8.5–9 times/s; with DU ~6/s; with AUTO ~4.5/s.
+  ~6.5–7 times/s at the current ~143 ms floor (~8.5–9/s at earlier ~115 ms
+  measurements); with DU ~4.2/s; with AUTO ~3/s depending on size. A tiny
+  *changed* rect still takes ~143 ms; only unchanged/void updates return in
+  ~25 ms.
 - Full-width video 1232×924 at DSF=2: Chromium ~9–9.5 fps (software
   compositing/raster bound); panel A2 ~4–5 updates/s in those runs; DSF=1
   reaches ~11.85 fps at same physical pixels but needs UI scaling work.
