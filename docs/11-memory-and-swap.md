@@ -17,12 +17,14 @@ device (`/dev/zram0`)** in the early boot hook.
 | Disk swap | none |
 
 Why not a file on `/mnt/us` or `/mnt/base-us`?
-- `/mnt/us` is mounted through `fuse.fsp` (the Kindle user store), with
-  `/mnt/base-us` as the underlying source: `fsp /mnt/base-us /mnt/us ...` in
-  `/proc/mounts`. `/mnt/base-us` is still the FAT/VFAT user partition, not a
+- `/proc/mounts` on the device shows the layers directly:
+  `/dev/loop/0 /mnt/base-us vfat rw,noexec,...` and
+  `fsp /mnt/us fuse.fsp ...` (`fsp` takes `/mnt/base-us` as its source).
+  `/mnt/base-us` is therefore still a FAT/VFAT user partition, not a
   swap-capable Linux filesystem. Linux cannot `swapon` a swap file on VFAT/FAT
   (no sparse-file/swapfile activation support; `swapon` returns `EINVAL`), so
   bypassing FUSE by writing directly into `/mnt/base-us` does not fix it.
+  `stat -f /mnt/base-us` also reports `Type: msdos`.
 - Writing directly to `/mnt/base-us` also bypasses `fsp`, which is best avoided
   for normal files because it can break coherency/permissions expectations.
 - A loop device backed by a file on `/mnt/base-us` (`losetup` + `mkswap` +
