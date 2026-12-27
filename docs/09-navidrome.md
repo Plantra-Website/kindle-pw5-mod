@@ -145,3 +145,24 @@ Original KinAMP plugin backed up at:
 - Playlist / queue management beyond replacing the queue with an album.
 - Optional token/salt storage instead of plaintext password.
 - Pagination for search songs/albums, artist browsing (`getArtists`).
+
+
+## Follow-up: Bluetooth device switching (after KOReader 2026.07.1 update)
+
+Symptoms observed: switching from WH-CH720N to JBL Charge 5 via the KinAMP
+device list timed out (`BT: ... did not connect`), and starting a player could
+log `BT: radio did not reach state 0` / `ensureBTconnection` failures and leave
+btfd refusing property reads until a reboot.
+
+Cause and fix:
+
+- `kinamp_bt.lua`: `armKeepalive` used to power-cycle the radio to latch
+  `ensureBTconnection`, but FW 5.17.1's btfd has no such property
+  (`lipcErrNoSuchProperty`) and `BTenable 0:1` did not reach state 0. It now
+  leaves an already-on radio and its active link alone.
+- `kinamp_bt.lua` / `bt_menu.lua`: btfd refuses to connect a second A2DP device
+  while another is connected. Connecting now disconnects any other connected
+  device first, waits, then sends `Connect <MAC>`.
+- Verified manually: disconnect WH-CH720N -> Connect JBL Charge 5 ->
+  `BTstate=2`, `BTconnectedDevName=JBL Charge 5`, `bt_a2dp_hw:start_audio_datapath`
+  and `BTIF_MEDIA_START_AA_TX` logged, stream playing.

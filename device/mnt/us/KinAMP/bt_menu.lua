@@ -171,9 +171,22 @@ local function main()
             markup = string.format('<span size="x-large">%s</span>', esc(d.name))
         end
         add_button(markup, 760, 96, function()
-            local prop = d.connected and "Disconnect" or "Connect"
-            local ok, err = pcall(h.set_string_property, h, BTFD, prop, d.mac)
-            log(string.format("%s %s -> %s %s", prop, d.mac, tostring(ok), tostring(err)))
+            if d.connected then
+                local ok, err = pcall(h.set_string_property, h, BTFD, "Disconnect", d.mac)
+                log(string.format("Disconnect %s -> %s %s", d.mac, tostring(ok), tostring(err)))
+                return
+            end
+            -- btfd won't connect a second device while one is active: disconnect
+            -- any other connected device first, wait a moment, then connect.
+            for _, other in ipairs(devices) do
+                if other.connected and other.mac ~= d.mac then
+                    local ok, err = pcall(h.set_string_property, h, BTFD, "Disconnect", other.mac)
+                    log(string.format("Disconnect %s -> %s %s", other.mac, tostring(ok), tostring(err)))
+                    os.execute("sleep 2")
+                end
+            end
+            local ok, err = pcall(h.set_string_property, h, BTFD, "Connect", d.mac)
+            log(string.format("Connect %s -> %s %s", d.mac, tostring(ok), tostring(err)))
         end)
     end
 
