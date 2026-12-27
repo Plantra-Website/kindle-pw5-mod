@@ -119,8 +119,17 @@ used:
 - no LTO, symbol level 0
 - source patch: `browser112/chromium-112-kindle-y8.patch`
 
-When it links, install/copy the built `chrome`/resources into the chroot and
-validate on stock Y8 Xorg the same way as the current binary.
+**Strip the final executable.** With `symbol_level=0` + `is_official_build=false`,
+the linked `chrome` is still unstripped: the build produced 269,210,820 bytes
+because `.symtab`/`.strtab` held ~131 MB of symbols (text+data itself is only
+~138 MB). `strip --strip-all chrome` brings it to 138,068,716 bytes — smaller
+than the patched Ubuntu 112 binary (146,004,504 bytes). The stripped artifact is
+at `out/armhf/chrome.stripped` on the build server; deploy that one.
+
+When installing, copy the stripped `chrome` + resources (`resources.pak`,
+`chrome_*_percent.pak`, `icudtl.dat`, `snapshot_blob.bin`,
+`v8_context_snapshot.bin`, `locales/`, optional `chrome_crashpad_handler`) into
+the chroot and validate on stock Y8 Xorg the same way as the current binary.
 
 ## Quick verification from SSH
 
