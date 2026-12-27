@@ -268,8 +268,11 @@ test; no on-disk `/mnt/wfm` blob was modified):
    production `eink_tune` 24-frame pattern. Result: **427 A2 updates + 18 AUTO
    cleanups in 60 s**, 0 timeouts, 0 send failures; A2 107.2–113.3 ms
    (avg 108.7 ms), AUTO cleanup 331–334 ms. Original waveform reloaded
-   immediately afterwards; final white-page GC16 ~425 ms. Awaiting visual check
-   before the 2-minute stage.
+   immediately afterwards; final white-page GC16 ~425 ms. Visual check showed
+   **minor burn-in** (faint residual image) on the white page. Two additional
+   full-screen GC16 white refreshes were issued with the original waveform
+   loaded. Stress testing is paused: 7 frames is **not** being promoted to 6,
+   and 2/5/10-minute stages are on hold pending whether the retention clears.
 
 Test procedure for visual checks: after each waveform probe/stress stage, stop
 KOReader (do not let it redraw), keep the original waveform loaded, and run
@@ -279,9 +282,11 @@ ghosting/banding. Restart KOReader with `/sbin/start koreader` after inspection.
 
 Stress stages before considering 6 frames: 1, 2, 5 and 10 minutes of continuous
 full-screen A2 updates with a 24-frame AUTO cleanup pattern, each stage followed
-by original-waveform reload, white-page GC16 and visual check. Only the
-1-minute stage has run so far; 2/5/10 minutes and a visual check after each are
-still required.
+by original-waveform reload, white-page GC16 and visual check. The 1-minute
+stage produced minor burn-in, so 2/5/10-minute stages are on hold. The stress
+pattern (every pixel transitioning on every frame for 427 frames) is far harsher
+than normal browser/text use; even so, no further reduction or time escalation
+should proceed unless retention is clearly temporary and acceptable.
 
 Safety caveats for custom waveform frames: shortening A2 removes active drive
 pulses after 9 frames and can leave incomplete pigment migration, ghosting, DC
@@ -417,8 +422,9 @@ for all ≥100k px.
   `BadApple_full_960x720_60fps_H264_AAC.mp4`,
   `BadApple_full_616x462_30fps_VP8_Vorbis.webm`, and `player.html`.
 - Custom waveform experiments: A2 10→9 (~131 ms), 10→8 (~122 ms) and 10→7
-  (~108 ms) visually clean; 7-frame stress testing in progress with a 1-minute
-  stage passed (427 A2 frames, no timeouts). Next: user visual check of the
-  1-minute white page, then 2-minute, 5-minute and 10-minute stages before
-  considering 6 frames, all temp zones and `eink_tune` integration (with easy
-  rollback to the original blob).
+  (~108 ms) short-burst checks were visually clean, but the 7-frame 1-minute
+  full-screen stress test (427 A2 frames, no timeouts) left **minor burn-in** on
+  the white page. Stress testing is paused; original waveform is active and
+  further GC16 white refreshes were run. Do not proceed to 6 frames or
+  2/5/10-minute stages unless retention is confirmed temporary and acceptable,
+  and do not apply across temp zones or integrate with `eink_tune` yet.
