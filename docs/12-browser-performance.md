@@ -221,6 +221,11 @@ Parsed from `hwtcon_v2.ko` (`wf_lut_waveform_table_init` /
   LUT). For temp zone 7: A2 = slot 6, 10 frames (~143–145 ms); P2SW = slot 13,
   10 frames (~143 ms); DU = slot 1, 18 frames (~237 ms); GC16 = slot 2,
   34 frames (~426 ms); INIT = slot 0, 83 frames (~1 s).
+- A2 temp zone 7 frame contents: frames 0–8 are identical active drive frames
+  (the 16×16 LUT is 250 zeros, three 1s and three 32s); frame 9 is an all-zero
+  hold frame. So 10→9 removes only the trailing zero phase (no pigment-drive
+  change), while 10→8 / 10→7 remove one/two active drive pulses (8 or 7 of the
+  original 9).
 - The 16-slot association table in kernel rodata maps modes to slots; modes
   14–17 are unmapped (`-EBADF`), and some unmapped/unloaded modes fall back to
   slot 0 (~1 s).
@@ -254,22 +259,38 @@ test; no on-disk `/mnt/wfm` blob was modified):
 6. **A2 custom frame count 10→7 (temp zone 7 only):** after the 8-frame
    white-page check was clean, reloaded a 7-frame copy; A2 duration dropped to
    **108.5 ms** (~25% faster than 10 frames, ~9.2 Hz theoretical); DU/GC16/AUTO/
-   P2SW unchanged; final GC16 ~428 ms; original reloaded afterwards and a white
-   page left for visual inspection. Awaiting visual check.
+   P2SW unchanged; final GC16 ~428 ms; original reloaded afterwards. The
+   white-page check was visually clean.
+7. **A2 7-frame 1-minute stress test (temp zone 7 only):** with the 7-frame
+   waveform loaded, `eink_stress` ran continuous full-screen changed updates:
+   alternating 16×16 checkerboard (every pixel transitions each frame), 23 A2
+   frames followed by one full-screen AUTO cleanup (wave 257), matching the
+   production `eink_tune` 24-frame pattern. Result: **427 A2 updates + 18 AUTO
+   cleanups in 60 s**, 0 timeouts, 0 send failures; A2 107.2–113.3 ms
+   (avg 108.7 ms), AUTO cleanup 331–334 ms. Original waveform reloaded
+   immediately afterwards; final white-page GC16 ~425 ms. Awaiting visual check
+   before the 2-minute stage.
 
-Test procedure for visual checks: after each waveform probe, stop KOReader
-(do not let it redraw), keep the original waveform loaded, and run
+Test procedure for visual checks: after each waveform probe/stress stage, stop
+KOReader (do not let it redraw), keep the original waveform loaded, and run
 `/mnt/us/eink_white` (static helper: fills the framebuffer white and issues a
 full GC16 refresh, ~425 ms) so the panel is a uniform white page for inspecting
 ghosting/banding. Restart KOReader with `/sbin/start koreader` after inspection.
 
-Safety caveats for custom waveform frames: reducing frame count truncates the
-last drive phases and can leave incomplete pigment migration, ghosting, DC
-imbalance or retention. The 10→9 and 10→8 A2 white-page checks were visually
-clean; the 10→7 A2 white-page check is pending. All were only in temp zone 7
-and only for short probe bursts; the modified waveform is **not active** in
-normal use. Any further reduction (e.g. 6 frames), stress/recovery, and applying
-across all temp zones wait for the visual check and a dedicated stress test.
+Stress stages before considering 6 frames: 1, 2, 5 and 10 minutes of continuous
+full-screen A2 updates with a 24-frame AUTO cleanup pattern, each stage followed
+by original-waveform reload, white-page GC16 and visual check. Only the
+1-minute stage has run so far; 2/5/10 minutes and a visual check after each are
+still required.
+
+Safety caveats for custom waveform frames: shortening A2 removes active drive
+pulses after 9 frames and can leave incomplete pigment migration, ghosting, DC
+imbalance or retention. The 10→9/10→8/10→7 white-page checks were visually
+clean; the 7-frame stage is now in stress testing. All tests were only in temp
+zone 7 and the modified waveform is **not active** in normal use. Pushing to 6
+frames, applying across all temp zones, and integrating with `eink_tune` (with
+easy rollback to the original blob) wait for the 2/5/10-minute stress stages to
+be clean.
 
 ## Video benchmark results
 
@@ -395,8 +416,9 @@ for all ≥100k px.
 - Test media lives at `/mnt/us/videos/`:
   `BadApple_full_960x720_60fps_H264_AAC.mp4`,
   `BadApple_full_616x462_30fps_VP8_Vorbis.webm`, and `player.html`.
-- Custom waveform experiments: A2 10→9 (~131 ms) and 10→8 (~122 ms) visually
-  clean; A2 10→7 (~108 ms) awaiting white-page visual check. Next if 7 frames is
-  clean: try 6 frames with short burst + GC16 recovery, then stress/retention
-  test; only after that consider applying across all temp zones and integrating
-  with `eink_tune` (with easy rollback to the original blob).
+- Custom waveform experiments: A2 10→9 (~131 ms), 10→8 (~122 ms) and 10→7
+  (~108 ms) visually clean; 7-frame stress testing in progress with a 1-minute
+  stage passed (427 A2 frames, no timeouts). Next: user visual check of the
+  1-minute white page, then 2-minute, 5-minute and 10-minute stages before
+  considering 6 frames, all temp zones and `eink_tune` integration (with easy
+  rollback to the original blob).
