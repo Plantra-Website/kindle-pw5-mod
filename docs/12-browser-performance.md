@@ -273,14 +273,18 @@ test; no on-disk `/mnt/wfm` blob was modified):
    full-screen GC16 white refreshes cleared it completely. This was temporary
    image retention rather than permanent damage.
 8. **A2 7-frame 2-minute stress test (temp zone 7 only):** reran the same
-   stress pattern for 120 s, then reloaded the original waveform and ran four
-   full-screen GC16 white refreshes (two from the test script, one verification
-   pass and one user-requested extra pass). Dmesg shows the original reload 122 s after the 7-frame load (120 s
-   stress + 2 s sleep) with no `hwtcon` errors; the exact A2/timing summary was
-   lost when the SSH output stream stalled after the 30 s progress line (the
-   device stayed up and completed the run; at the 30 s rate ~850 A2 frames and
-   ~36 AUTO cleanups are expected). Awaiting visual check of the white page
-   before the 5-minute stage.
+   stress pattern for 120 s: **842 A2 updates + 36 AUTO cleanups**, 0 timeouts,
+   0 send failures; A2 107.5–113.3 ms (avg 110.2 ms), AUTO cleanup
+   331.8–336.6 ms (avg 333.8 ms). Original waveform reloaded at +122 s with no
+   `hwtcon` errors, followed by four full-screen GC16 white refreshes total
+   (two from the test script, one verification pass, one extra pass on request).
+   Visual check after the extra refresh was clean.
+9. **A2 7-frame 5-minute stress test (temp zone 7 only):** same stress pattern
+   for 300 s: **2101 A2 updates + 91 AUTO cleanups**, 0 timeouts, 0 send
+   failures; A2 107.2–117.6 ms (avg 110.3 ms), AUTO cleanup 330.9–336.9 ms
+   (avg 333.9 ms). Original waveform reloaded at 17:41:21; two full-screen GC16
+   white refreshes (~425 ms each) left the white page for visual inspection.
+   Awaiting the user's visual check before deciding on the 10-minute stage.
 
 Test procedure for visual checks: after each waveform probe/stress stage, stop
 KOReader (do not let it redraw), keep the original waveform loaded, and run
@@ -288,15 +292,16 @@ KOReader (do not let it redraw), keep the original waveform loaded, and run
 full GC16 refresh, ~425 ms) so the panel is a uniform white page for inspecting
 ghosting/banding. Restart KOReader with `/sbin/start koreader` after inspection.
 
-Stress stages before considering 6 frames: 1, 2, 5 and 10 minutes of continuous
-full-screen A2 updates with a 24-frame AUTO cleanup pattern, each stage followed
-by original-waveform reload, white-page GC16 and visual check. The 1-minute
-stage produced minor burn-in that cleared after two extra GC16 white refreshes;
-the 2-minute stage has run and awaits its white-page check. The remaining
-5-minute and 10-minute stages are still required before considering 6 frames.
-The stress pattern (every pixel transitioning on every frame) is far harsher
-than normal browser/text use; if retention grows with duration rather than
-clearing after recovery refreshes, stop and do not promote 7 frames.
+Stress stages: 1, 2, 5 and 10 minutes of continuous full-screen A2 updates with
+a 24-frame AUTO cleanup pattern, each followed by original-waveform reload,
+white-page GC16 and visual check. The 1-minute stage produced minor temporary
+burn-in that cleared after two extra GC16 refreshes; the 2-minute stage was
+clean after four GC16 refreshes total; the 5-minute stage has completed
+(2101 A2 updates, 0 timeouts) and awaits its white-page check. The 10-minute
+stage and any 6-frame test are on hold until that check. The stress pattern
+(every pixel transitioning on every frame) is far harsher than normal
+browser/text use; if retention grows with duration rather than clearing after
+recovery refreshes, stop and do not promote 7 frames.
 
 Safety caveats for custom waveform frames: shortening A2 removes active drive
 pulses after 9 frames and can leave incomplete pigment migration, ghosting, DC
@@ -403,8 +408,9 @@ for all ≥100k px.
   copy; not active in production. The active on-disk `/mnt/wfm` blob was never
   modified and original reload was verified. Truncating frames risks
   incomplete pigment migration, ghosting, DC imbalance and retention; only
-  temp zone 7 was tested, and visual verification after the A2 10→9 test is
-  still pending.
+  temp zone 7 was tested. Short-burst checks and 1/2-minute stress checks
+  cleared visually after extra GC16 refreshes, but temporary retention is real
+  under extreme full-screen stress and should be managed with cleanup passes.
 - **Temporal blending / perceptual smoothing:** not implemented or visually
   evaluated; needs a human viewing test and risks extra ghosting.
 - **Background timer cleanup:** not implemented; cleanup runs on the next
@@ -433,8 +439,10 @@ for all ≥100k px.
   `BadApple_full_616x462_30fps_VP8_Vorbis.webm`, and `player.html`.
 - Custom waveform experiments: A2 10→9 (~131 ms), 10→8 (~122 ms) and 10→7
   (~108 ms) short-burst checks were visually clean. The 7-frame 1-minute
-  full-screen stress test left minor burn-in that cleared after two extra GC16
-  white refreshes; the 2-minute stage has completed (original waveform restored,
-  four white GC16 passes) and awaits visual check. Next: 5-minute then
-  10-minute stages, then only if clean consider 6 frames, all temp zones and
-  `eink_tune` integration (with easy rollback to the original blob).
+  full-screen stress test left minor burn-in that cleared after extra GC16
+  refreshes; the 2-minute stage was clean after four white GC16 passes; the
+  5-minute stage has completed (2101 A2 updates, 0 timeouts, original waveform
+  restored, two white GC16 refreshes) and awaits visual check. Next: confirm
+  5-minute white page, decide whether 10-minute is needed, then consider a
+  periodic double-GC16 cleanup policy, 6 frames, all temp zones and `eink_tune`
+  integration (with easy rollback to the original blob).
