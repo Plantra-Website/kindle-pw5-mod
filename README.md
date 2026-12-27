@@ -13,6 +13,10 @@ jailbreak, Amazon firmware, credentials or the user's book library.
 snapshot, exact patch offsets, verified behavior and gotchas list designed to
 keep you from re-discovering everything from scratch.
 
+Third-party licenses and provenance (KinAMP GPL-3.0, KOReader AGPL-3.0,
+Chromium BSD-3-Clause, Amazon firmware exclusions) are documented in
+[`ATTRIBUTION.md`](ATTRIBUTION.md) and [`LICENSES/`](LICENSES/).
+
 ## Target device
 
 | | |
@@ -63,6 +67,8 @@ docs/10-sleep-and-powerd.md            powerd pbisplash fix, suspend/resume veri
 docs/11-memory-and-swap.md             zram 512 MiB swap, inspection, resizing, Chromium memory flags, no-disk-swap notes
 docs/legacy_boot_timeline_sample.txt   one old boot trace kept for reference
 
+ATTRIBUTION.md                         third-party provenance, licenses and redistributed-file notes
+LICENSES/                              full GPL-3.0, AGPL-3.0 and Chromium BSD-3-Clause texts
 browser112/                            Chromium 112 armhf Y8 browser launcher, KOReader plugin, source patch
 navidrome/                             custom Navidrome modules + modified KinAMP plugin files + UI mock test
 

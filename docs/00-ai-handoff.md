@@ -88,7 +88,10 @@ Stock backups on device: `/mnt/us/backups/powerd.orig`,
    stride duplicates horizontally; use the stock 8-bit `StaticGray`/Y8 Xorg and
    the Skia `kGray_8` patch. Do not build/launch with a 16-bit visual.
 9. **Secrets never go in the repo.** No root password, SSH keys, Wi-Fi config,
-   `/mnt/us/KinAMP/.navidrome.conf` or server credentials.
+   `/mnt/us/KinAMP/.navidrome.conf` or server credentials. Keep
+   `ATTRIBUTION.md` + `LICENSES/` with any fork: KinAMP-derived files are
+   GPL-3.0, KOReader-derived files are AGPL-3.0, and the Chromium patch is
+   BSD-3-Clause; Kindle firmware binaries are not redistributed.
 10. **Backup first.** Rootfs changes need `mntroot rw`; copy originals to
     `/mnt/us/backups/` or `/var/local/koreader-ux-backup/` and `sync`.
 11. **SSH is on default port 22 now.** The firewall's INPUT policy is `DROP`, so
@@ -151,5 +154,7 @@ matching the table above; settings `auto_suspend_timeout_seconds = 600`,
 - `docs/10-sleep-and-powerd.md` — powerd pbisplash fix + suspend/resume
 - `docs/11-memory-and-swap.md` — zram swap, resizing, Chromium memory flags
 - `README.md` — summary table, repo map, patch recipes
+- `ATTRIBUTION.md` + `LICENSES/` — KinAMP (GPL-3.0), KOReader (AGPL-3.0),
+  Chromium (BSD-3-Clause), Amazon firmware exclusion and runtime components
 - `browser112/README.md` — Chromium 112 Y8 browser details
 - `tools/patch_binaries.py` — reproducible offline binary patcher with MD5 checks
