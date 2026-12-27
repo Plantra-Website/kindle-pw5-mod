@@ -270,9 +270,17 @@ test; no on-disk `/mnt/wfm` blob was modified):
    (avg 108.7 ms), AUTO cleanup 331–334 ms. Original waveform reloaded
    immediately afterwards; final white-page GC16 ~425 ms. Visual check showed
    **minor burn-in** (faint residual image) on the white page. Two additional
-   full-screen GC16 white refreshes were issued with the original waveform
-   loaded. Stress testing is paused: 7 frames is **not** being promoted to 6,
-   and 2/5/10-minute stages are on hold pending whether the retention clears.
+   full-screen GC16 white refreshes cleared it completely. This was temporary
+   image retention rather than permanent damage.
+8. **A2 7-frame 2-minute stress test (temp zone 7 only):** reran the same
+   stress pattern for 120 s, then reloaded the original waveform and ran three
+   full-screen GC16 white refreshes (two from the test script, one verification
+   pass). Dmesg shows the original reload 122 s after the 7-frame load (120 s
+   stress + 2 s sleep) with no `hwtcon` errors; the exact A2/timing summary was
+   lost when the SSH output stream stalled after the 30 s progress line (the
+   device stayed up and completed the run; at the 30 s rate ~850 A2 frames and
+   ~36 AUTO cleanups are expected). Awaiting visual check of the white page
+   before the 5-minute stage.
 
 Test procedure for visual checks: after each waveform probe/stress stage, stop
 KOReader (do not let it redraw), keep the original waveform loaded, and run
@@ -283,10 +291,12 @@ ghosting/banding. Restart KOReader with `/sbin/start koreader` after inspection.
 Stress stages before considering 6 frames: 1, 2, 5 and 10 minutes of continuous
 full-screen A2 updates with a 24-frame AUTO cleanup pattern, each stage followed
 by original-waveform reload, white-page GC16 and visual check. The 1-minute
-stage produced minor burn-in, so 2/5/10-minute stages are on hold. The stress
-pattern (every pixel transitioning on every frame for 427 frames) is far harsher
-than normal browser/text use; even so, no further reduction or time escalation
-should proceed unless retention is clearly temporary and acceptable.
+stage produced minor burn-in that cleared after two extra GC16 white refreshes;
+the 2-minute stage has run and awaits its white-page check. The remaining
+5-minute and 10-minute stages are still required before considering 6 frames.
+The stress pattern (every pixel transitioning on every frame) is far harsher
+than normal browser/text use; if retention grows with duration rather than
+clearing after recovery refreshes, stop and do not promote 7 frames.
 
 Safety caveats for custom waveform frames: shortening A2 removes active drive
 pulses after 9 frames and can leave incomplete pigment migration, ghosting, DC
@@ -422,9 +432,9 @@ for all ≥100k px.
   `BadApple_full_960x720_60fps_H264_AAC.mp4`,
   `BadApple_full_616x462_30fps_VP8_Vorbis.webm`, and `player.html`.
 - Custom waveform experiments: A2 10→9 (~131 ms), 10→8 (~122 ms) and 10→7
-  (~108 ms) short-burst checks were visually clean, but the 7-frame 1-minute
-  full-screen stress test (427 A2 frames, no timeouts) left **minor burn-in** on
-  the white page. Stress testing is paused; original waveform is active and
-  further GC16 white refreshes were run. Do not proceed to 6 frames or
-  2/5/10-minute stages unless retention is confirmed temporary and acceptable,
-  and do not apply across temp zones or integrate with `eink_tune` yet.
+  (~108 ms) short-burst checks were visually clean. The 7-frame 1-minute
+  full-screen stress test left minor burn-in that cleared after two extra GC16
+  white refreshes; the 2-minute stage has completed (original waveform restored,
+  three white GC16 passes) and awaits visual check. Next: 5-minute then
+  10-minute stages, then only if clean consider 6 frames, all temp zones and
+  `eink_tune` integration (with easy rollback to the original blob).
