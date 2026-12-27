@@ -244,16 +244,22 @@ test; no on-disk `/mnt/wfm` blob was modified):
 4. **A2 custom frame count 10→9 (temp zone 7 only):** reloaded a modified
    copy; A2 duration dropped **143.79 → 131.34 ms** (~9% faster, ~7.6 Hz
    theoretical); final GC16 ~425 ms; reloaded original afterwards and verified
-   `human_version` and A2 back to ~143 ms. This is a real break below the
-   ~143 ms A2 floor by truncating one waveform frame.
+   `human_version` and A2 back to ~143 ms.
+5. **A2 custom frame count 10→8 (temp zone 7 only):** after visual check of the
+   9-frame test was clean, reloaded an 8-frame copy; A2 duration dropped to
+   **122.43 ms** (~14% faster than 10 frames, ~8.2 Hz theoretical); DU/GC16/
+   AUTO/P2SW unchanged; final GC16 ~426 ms; original reloaded afterwards and
+   verified. This is a real break below the ~143 ms A2 floor by truncating two
+   waveform frames.
 
 Safety caveats for custom waveform frames: reducing frame count truncates the
 last drive phases and can leave incomplete pigment migration, ghosting, DC
-imbalance or retention. Only one frame was removed, only in temp zone 7, and
-only for short probe bursts; the modified waveform is **not active** in normal
-use. Visual inspection after the A2 10→9 test has not yet been reported; further
-reduction (e.g. 8 frames), stress/recovery, and applying across all temp zones
-should wait for that check.
+imbalance or retention. The 10→9 A2 test was visually clean after its probe and
+GC16 restore; the 10→8 A2 test is awaiting visual check. Both were only in temp
+zone 7 and only for short probe bursts; the modified waveform is **not active**
+in normal use. Any further reduction (e.g. 7 frames), stress/recovery, and
+applying across all temp zones wait for the visual check and a dedicated
+stress test.
 
 ## Video benchmark results
 
@@ -379,7 +385,8 @@ for all ≥100k px.
 - Test media lives at `/mnt/us/videos/`:
   `BadApple_full_960x720_60fps_H264_AAC.mp4`,
   `BadApple_full_616x462_30fps_VP8_Vorbis.webm`, and `player.html`.
-- Custom waveform experiments are paused after the single-frame A2 10→9 test
-  (~131 ms). Next only if visual check is clean: try 8 frames with short burst
-  + GC16 recovery; only after that consider applying to all temp zones and
-  integrating with `eink_tune` (with easy rollback to the original blob).
+- Custom waveform experiments: A2 10→9 (~131 ms) visually clean; A2 10→8
+  (~122 ms) awaiting visual check. Next if 8 frames is clean: try 7 frames with
+  short burst + GC16 recovery, then stress/retention test; only after that
+  consider applying across all temp zones and integrating with `eink_tune`
+  (with easy rollback to the original blob).
