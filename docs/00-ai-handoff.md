@@ -127,10 +127,18 @@ because `.symtab`/`.strtab` held ~131 MB of symbols (text+data itself is only
 than the patched Ubuntu 112 binary (146,004,504 bytes). The stripped artifact is
 at `out/armhf/chrome.stripped` on the build server; deploy that one.
 
-When installing, copy the stripped `chrome` + resources (`resources.pak`,
+**Status (2026-12-27): built, installed and verified on the Kindle.** The
+stripped `chrome` (renamed `chromium-browser`) plus `resources.pak`,
 `chrome_*_percent.pak`, `icudtl.dat`, `snapshot_blob.bin`,
-`v8_context_snapshot.bin`, `locales/`, optional `chrome_crashpad_handler`) into
-the chroot and validate on stock Y8 Xorg the same way as the current binary.
+`v8_context_snapshot.bin`, `locales/en-US.pak`, `MEIPreload` and
+`chrome_crashpad_handler` were installed into
+`/var/local/browser112/usr/lib/chromium-browser/`. Verified:
+`ldd` has no missing libs; `--version` = `Chromium 112.0.5615.49`; headless
+`--dump-dom` rendered HTML; full Y8 X session via `browser112.sh` rendered
+Google with the bottom matchbox keyboard (screenshot checked). The chroot
+image uses ~361 MB / 566 MB free after install. Old Ubuntu Chromium package
+payload backup: `/tmp/kindle-old-chromium112/` on the Mac and
+`/mnt/us/backups/chromium-browser.112.orig` on the Kindle.
 
 ## Quick verification from SSH
 
