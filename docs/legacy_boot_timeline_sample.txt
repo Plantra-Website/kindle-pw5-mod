@@ -1,0 +1,136 @@
+uptime=233
+=== userspace proc start offsets ===
+ 
+    /sbin/stop framework 2>/dev/null; /sbin/stop framework_setup 2>/dev/null; /sbin/stop pillow 2>/dev/null; /sbin/stop kb 2>/dev/null
+    for j in tmd contentpackd minerva_service minervad minervaproxy ace_messaging_service battstressd logmgr webreader playermgr playermgr_limit statusbar; do /sbin/stop "$j" 2>/dev/null; done
+    i=$((i+1))
+    if [ $i -gt 6 ]; then pidof reader.lua >/dev/null 2>&1 || break; fi
+    killall -9 kterm JunoStatusBarDriver certmand ADM cvm 2>/dev/null
+    sleep 10
+  done
+  i=0
+  while [ $i -lt 600 ]; do
+4	247	udevd	udevd --daemon 
+4	389	crond	crond -f -c /etc/crontab 
+4	398	sh	/bin/sh /etc/upstart/custom-login -- 
+5	405	sleep	sleep 86400 
+5	406	syslog-ng	syslog-ng 
+7	650	tee-supplicant	/usr/bin/tee-supplicant 
+8	755	mdpd	/usr/bin/mdpd -f 
+9	1182	fsp	fsp /mnt/base-us /mnt/us -o rw,nosuid,nodev,noatime,allow_other,umask=0,uid=0,gid=0,max_write=65536,max_readahead=65536,nonempty,hard_remove 
+15	1463	sh	/bin/sh -e /proc/self/fd/11 
+15	1471	dbus-daemon	dbus-daemon --system --nofork 
+15	1494	sleep	sleep infinity 
+15	1528	lipc-daemon	lipc-daemon -f -p /etc/lipc-daemon-props.conf -e /etc/lipc-daemon-events.conf 
+15	1537	sh	/bin/sh -e /proc/self/fd/10 
+15	1539	perfd	perfd 
+15	1553	demd	demd 
+17	1615	cmd	cmd -f 
+17	1616	btmanagerd	btmanagerd -f 
+17	1622	volumd	volumd -f -d /dev/loop/0 
+17	1625	stackdumpd	stackdumpd 
+17	1627	powerd	powerd -f 
+17	1629	sh	/bin/sh -e /proc/self/fd/11 
+17	1630	dpmd	dpmd 
+17	1632	sh	/bin/sh -e /proc/self/fd/11 
+17	1633	appmgrd	appmgrd 
+17	1642	deviced	deviced -f 
+17	1650	wmt_service	wmt_service -- -p /lib/firmware 
+17	1651	sh	/bin/sh /usr/local/bin/usbnet-monitor.sh 
+17	1656	sh	/bin/sh -e /proc/self/fd/11 
+17	1724	acsbtfd	/usr/bin/acsbtfd -f 
+17	1734	dynconfig	dynconfig 
+17	1737	acedropboxd	acedropboxd 
+17	1761	wifid	wifid -f 
+17	1765	ace_eventmgr	ace_eventmgr -f 
+18	1795	phd	phd -f 
+20	2035	udhcpd	udhcpd /tmp/udhcpd-usb0.conf 
+21	2058	udhcpd	udhcpd /tmp/udhcpd-usb0.conf 
+22	2186	lxinit	lxinit blanket -t splash screensaver langpicker blankwindow 
+22	2256	Xorg	Xorg -nolisten tcp +bs -ardelay 0 -arinterval 0 
+22	2278	audiomgrd	audiomgrd 
+24	2337	awesome	awesome 
+24	2338	blanket	blanket -t splash screensaver langpicker blankwindow 
+28	3003	sh	/bin/sh -e /proc/self/fd/10 
+28	3007	sh	/bin/sh -c while true; do cd /mnt/us/koreader 2>/dev/null && ./dropbear -E -R -p 3344 -n >>/tmp/sshd-koreader.err 2>&1; sleep 5; done 
+28	3008	sh	/bin/sh -c 
+28	3009	sh	/bin/sh /var/tmp/koreader.sh 
+28	3054	dropbear	./dropbear -E -R -p 3344 -n 
+35	3476	udevd	udevd --daemon 
+35	3477	udevd	udevd --daemon 
+35	3483	wpa_supplicant	wpa_supplicant -t -c /etc/wpa_supplicant.conf -i wlan0 -d -s -D nl80211 
+37	3543	udhcpc	udhcpc -R -n -S 406 -p /var/run/udhcpc.wlan0.pid -i wlan0 
+39	3969	reader.lua	./luajit ./reader.lua 
+40	4013	reader.lua	./luajit ./reader.lua 
+40	4014	lipc-wait-event	lipc-wait-event -m -s 0 com.lab126.powerd goingToScreenSaver outOfScreenSaver exitingScreenSaver charging notCharging wakeupFromSuspend readyToSuspend 
+51	4100	dropbear	./dropbear -E -R -p3333 -P /tmp/dropbear_koreader.pid -n 
+172	4467	dropbear	./dropbear -E -R -p3333 -P /tmp/dropbear_koreader.pid -n -2 12 
+174	4468	sh	-sh 
+175	4492	ld-musl-armhf.s	/var/local/alpine/lib/ld-musl-armhf.so.1 --library-path /var/local/alpine/lib:/var/local/alpine/usr/lib /var/local/alpine/usr/bin/htop 
+201	4543	sleep	sleep 60 
+226	5852	sleep	sleep 10 
+233	5857	dropbear	./dropbear -E -R -p3333 -P /tmp/dropbear_koreader.pid -n -2 12 
+233	5858	sh	sh /tmp/bs2.sh 
+233	5860	sh	sh /tmp/bs2.sh 
+233	5861	sort	sh /tmp/bs2.sh 
+=== dmesg lines with timestamps (tail 60) ===
+123s .(0)[111:kworker/0:2][WDK]: kick Ex WDT
+138s .(0)[60:kworker/0:1][WDK]: kick Ex WDT
+143s .(0)[60:kworker/0:1]bd71827-power bd71827-power.4.auto: clamp_soc:13, curr:-44955, vbat:3689000, vsys:3685000, vsys_min:3685000, cc:0x1107ec6, stressed/safe_charging:0/0, cycle:20, vbus/batt/chg status:0x0/0x20/0x0
+154s .(0)[111:kworker/0:2][WDK]: kick Ex WDT
+158s .(1)[3467:main_thread][wlan][3467]qmProcessPktWithReordering:(QM ERROR) Reordering but no BA agreement for STA[0] TID[5]
+169s .(0)[60:kworker/0:1][WDK]: kick Ex WDT
+172s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+172s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+174s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+174s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+174s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+174s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+174s .(0)[60:kworker/0:1]bd71827-power bd71827-power.4.auto: clamp_soc:13, curr:-59940, vbat:3693000, vsys:3691000, vsys_min:3675000, cc:0x11006b0, stressed/safe_charging:0/0, cycle:20, vbus/batt/chg status:0x0/0x20/0x0
+180s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+180s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+180s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+180s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+182s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+182s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+184s .(0)[111:kworker/0:2][WDK]: kick Ex WDT
+185s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+185s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+185s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+191s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+191s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+195s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+195s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+195s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+195s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+197s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+197s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+197s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+197s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+197s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+200s .(0)[60:kworker/0:1][WDK]: kick Ex WDT
+203s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+203s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+203s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+203s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+203s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+205s .(0)[60:kworker/0:1]bd71827-power bd71827-power.4.auto: clamp_soc:13, curr:-77589, vbat:3691000, vsys:3687000, vsys_min:3658000, cc:0x10f678a, stressed/safe_charging:0/0, cycle:20, vbus/batt/chg status:0x0/0x20/0x0
+205s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+205s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+205s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+205s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+205s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+210s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+210s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+210s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+211s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+211s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+211s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+211s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+211s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+215s .(0)[111:kworker/0:2][WDK]: kick Ex WDT
+216s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+216s .(0)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+230s .(0)[60:kworker/0:1][WDK]: kick Ex WDT
+234s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null
+234s .(1)[3467:main_thread][wlan][3467]nicIsActionFrameStateValid:(RSN ERROR) prSwRfb->prStaRec is null

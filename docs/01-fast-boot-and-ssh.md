@@ -1,0 +1,173 @@
+# 01 — Fast boot, upstart chain and early SSH
+
+Goal: boot from power-on straight into KOReader in ~20–21 s, without starting X
+or the Amazon Java home, while keeping Bluetooth daemons alive and bringing up
+root SSH on port 3344 early.
+
+All edits below are on the read-only rootfs (`/etc`, `/usr`): run `mntroot rw`
+first and keep backups.
+
+## 1. Suppress the boot splash bar
+
+The splash helper functions are stubbed at the end of `/etc/upstart/splash`
+(see `device/etc/upstart/splash`):
+
+```sh
+# --- KOReader boot tweak: suppress boot splash bar ---
+splash_init() { return 0; }
+splash_progress() { return 0; }
+splash_cleanup() { return 0; }
+```
+
+This makes `splash_init`/`splash_progress`/`splash_cleanup` no-ops so the
+Kindle doesn't spend boot time driving the splash progress bar. `/etc/upstart/splash.conf`
+itself keeps the stock content (the loop is harmless because the helpers do
+nothing).
+
+## 2. Do not start X at boot
+
+`/etc/upstart/x.conf` normally starts on `x_should_start` (driven by the Amazon
+home). Change the trigger so X only runs when explicitly requested:
+
+```diff
+-start on x_should_start
++start on manual_x
+```
+
+Backup: `/etc/upstart/x.conf.bak-ondemand`. Start X on demand with
+`/sbin/start x`; stop it with `/sbin/stop x`. See `04-on-demand-x-and-kinamp.md`.
+
+## 3. Disable jobman recovery and restore the setup chain
+
+`jobman` was a third-party jailbreak helper that sat in the boot path, monitored
+input for ~10 s looking for recovery and printed `[Jobman] Recovery job running...`
+/ `Monitoring all input events for 10 seconds` at boot. It was disabled by
+renaming:
+
+```sh
+mv /etc/upstart/jobman_recovery.conf /etc/upstart/jobman_recovery.conf.disabled
+```
+
+Because jobman used to start `system_setup_after_shpm` (and `lab126`) manually,
+add the normal upstart dependency back to
+`/etc/upstart/system_setup_after_shpm.conf`:
+
+```diff
+ #This upstart node handles configuring of system after coming out of shipment mode
++start on started system_setup
+ stop on stopping filesystems
+```
+
+Backup: `/etc/upstart/system_setup_after_shpm.conf.bak-nojobman`.
+
+With that, the boot chain is `system_setup` → `system_setup_after_shpm` → `lab126`
+and jobman is out of the path. If you ever need jobman back, rename the file
+back and drop the `start on` line.
+
+## 4. Early KOReader hook + RAM saver + SSH
+
+`/etc/upstart/koreader.conf` (full file in `device/etc/upstart/koreader.conf`):
+
+```sh
+start on mounted_userstore and started powerd and loaded_touch and display_ready
+task
+script
+    iptables -C INPUT -p tcp --dport 3344 -m conntrack --ctstate NEW,ESTABLISHED -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p tcp --dport 3344 -m conntrack --ctstate NEW,ESTABLISHED -j ACCEPT 2>/dev/null
+    nohup /bin/sh -c 'while true; do cd /mnt/us/koreader 2>/dev/null && ./dropbear -E -R -p 3344 -n >>/tmp/sshd-koreader.err 2>&1; sleep 5; done' >/dev/null 2>&1 &
+    nohup setsid /bin/sh -c '
+      i=0
+      while [ $i -lt 600 ]; do
+        i=$((i+1))
+        /sbin/stop framework 2>/dev/null; /sbin/stop framework_setup 2>/dev/null; /sbin/stop pillow 2>/dev/null; /sbin/stop kb 2>/dev/null; /sbin/stop lab126_gui 2>/dev/null
+        for j in tmd contentpackd minerva_service minervad minervaproxy ace_messaging_service battstressd logmgr webreader playermgr playermgr_limit statusbar phd acedropboxd ace_eventmgr stackdumpd perfd dynconfig; do /sbin/stop "$j" 2>/dev/null; done
+        killall -9 kterm JunoStatusBarDriver certmand ADM cvm 2>/dev/null
+        if [ $i -gt 6 ]; then pidof reader.lua >/dev/null 2>&1 || break; fi
+        sleep 10
+      done
+    ' >/dev/null 2>&1 &
+    /mnt/us/koreader/koreader.sh
+end script
+```
+
+Key points:
+
+- Starts very early (`mounted_userstore`, `powerd`, `loaded_touch`, `display_ready`)
+  — before the Amazon home/X.
+- `iptables` INPUT rule opens TCP 3344 (needed if the stock firewall is active).
+- Dropbear: KOReader's bundled `/mnt/us/koreader/dropbear` run from its
+  directory with `-E -R -p 3344 -n`; `-R` generates host keys as needed.
+  These are the flags carried over from the working setup — keep them exactly
+  (root login uses the root password set on the device).
+  A keep-alive loop restarts it every 5 s if it dies.
+- Background RAM saver runs every 10 s while `reader.lua` exists (and one more
+  time after it exits), stopping the Java home (`framework`/`cvm`), chrome
+  (`webreader`), `pillow`, `kb`, `lab126_gui`, and Amazon bloat jobs.
+  **Bluetooth daemons are intentionally NOT in the stop lists**:
+  `btmanagerd`, `acsbtfd`, `wmt_service`, `audiomgrd` stay alive.
+- `/mnt/us/koreader/koreader.sh` runs in the foreground (the task blocks until
+  KOReader exits).
+
+### KOReader fastboot patch
+
+In `/mnt/us/koreader/koreader.sh` the `disableEnablePillow` LIPC call is skipped
+because pillow is already stopped by the hook and the LIPC call could block for
+~10 s waiting on it:
+
+```diff
+-            lipc-set-prop com.lab126.pillow disableEnablePillow disable
++            # [fastboot patch] pillow is stopped by koreader boot hook; skip 10s lipc timeout
+```
+
+Backup: `/mnt/us/koreader/koreader.sh.bak-fastboot`.
+
+## 5. SSH cleanup + motd
+
+- The old SSH upstart jobs are left disabled to avoid fights over ports:
+  `/etc/upstart/koreader-ssh.conf.disabled` and
+  `/etc/upstart/koreader-sshd.conf.disabled`.
+- KOReader's own SSH plugin settings are off: `SSH_autostart = false`,
+  `SSH_port = 3333` in `settings.reader.lua`.
+- `/etc/motd` is a symlink to `/var/local/system/motd`. That file contained the
+  big `NOTICE / ERROR` rootfs banner that showed as a popup/extra output on
+  login. It was emptied (0 bytes). Original saved at
+  `/var/local/koreader-ux-backup/motd.bak` (also in this repo as
+  `device/var/local/koreader-ux-backup/motd.bak`).
+
+```sh
+mntroot rw
+cp /var/local/system/motd /var/local/koreader-ux-backup/motd.bak
+: > /var/local/system/motd
+```
+
+(`/etc/motd` stays a symlink; don't replace it.)
+
+## 6. Optional `/etc/profile` terminal tweak
+
+`/etc/profile` has a terminal default appended (useful if kTerm/serial shell is
+ever used):
+
+```sh
+export TERM=linux
+export TERMINFO=/var/local/alpine/usr/share/terminfo:/usr/share/terminfo:/lib/terminfo:/etc/terminfo
+```
+
+(PATH also has repeated `/mnt/us/kpm/packages/bin` entries from prior setup;
+harmless. See `device/etc/profile`.)
+
+## Result
+
+Measured on this unit after reboot:
+
+- `reader.lua` is running around **20–21 s** after boot.
+- `Xorg`/`awesome`/`blanket` are **not** running.
+- `MemAvailable` ≈ **223 MB** (with framework/bloat stopped, Bluetooth kept).
+- `ssh -p 3344 root@<ip>` works early; output is clean (no motd banner).
+
+## Gotchas
+
+- Avoid `ps -o` (BusyBox ps doesn't support it); inspect `/proc/*/comm` or
+  `/proc/*/stat` and `initctl list`.
+- `mntroot rw` persists until reboot (or `mntroot ro`), but `/mnt/us` is always
+  writable (FAT).
+- Don't run `eips --help` on this device; it can hang.
+- After editing rootfs files, sync before reboot.

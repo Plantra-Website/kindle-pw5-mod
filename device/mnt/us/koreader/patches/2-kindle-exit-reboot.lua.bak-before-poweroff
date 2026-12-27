@@ -1,0 +1,22 @@
+-- Enable a working "Reboot the device" in KOReader Exit menu on Kindle.
+local Device = require("device")
+local UIManager = require("ui/uimanager")
+
+Device.canReboot = function() return true end
+Device.reboot = function()
+    os.execute("sync")
+    os.execute("/sbin/reboot")
+end
+
+-- The generic handler was bound to a no-op at init (canReboot was false then),
+-- so rebind it now that reboot is allowed.
+UIManager.event_handlers.Reboot = function(message_text)
+    local ConfirmBox = require("ui/widget/confirmbox")
+    UIManager:show(ConfirmBox:new{
+        text = message_text or "Are you sure you want to reboot the device?",
+        ok_text = "Reboot",
+        ok_callback = function()
+            UIManager:nextTick(UIManager.reboot_action)
+        end,
+    })
+end

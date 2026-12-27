@@ -1,0 +1,24 @@
+# SSH server using KOReader's bundled dropbear (stock sshd.conf points at a
+# missing /usr/local/sbin/dropbear on this device)
+
+start on started lab126
+stop on (stopping system or ota-update)
+
+export LANG LC_ALL
+env LIBC_FATAL_STDERR_=1
+env STDERR=/tmp/sshd-koreader.err
+
+respawn
+respawn limit 10 5
+
+script
+  i=0
+  while [ ! -x /mnt/us/koreader/dropbear ] && [ $i -lt 120 ]; do
+    sleep 2
+    i=$((i + 2))
+  done
+  [ -x /mnt/us/koreader/dropbear ] || exit 1
+
+  cd /mnt/us/koreader || exit 1
+  exec ./dropbear -E -R -p 3333 -n 2>> $STDERR
+end script

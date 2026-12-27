@@ -1,0 +1,11 @@
+start on started lab126
+stop on (stopping system or ota-update)
+task
+script
+    while true; do
+        if cd /mnt/us/koreader 2>/dev/null && [ -x ./dropbear ]; then
+            ./dropbear -E -R -p 3344 -n >>/tmp/sshd-koreader.err 2>&1
+        fi
+        sleep 5
+    done
+end script

@@ -1,0 +1,129 @@
+# Kindle PW5 (malbec, FW 5.17.1.0.3) fast-boot + KOReader + KinAMP + stereo Bluetooth
+
+Notes, configs and binary patch recipes from turning a jailbroken Kindle Paperwhite 5
+into a fast-booting KOReader device with on-demand X (KinAMP), working Bluetooth
+controls and **real stereo** A2DP audio.
+
+The device is already jailbroken and has KOReader installed at `/mnt/us/koreader`.
+This repo documents the edits made on top of that base; it does not include the
+jailbreak, Amazon firmware, credentials or the user's book library.
+
+## Target device
+
+| | |
+|---|---|
+| Model | Kindle Paperwhite 5 (`malbec`, `juno`), FW **5.17.1.0.3** |
+| Kernel | `4.9.77-lab126 #1 SMP PREEMPT armv7l` |
+| Build | `007-juno_17010003_malbec_bellatrix-435190` |
+| KOReader | `v2024.11-227-g9f61c230a_2025-03-09` at `/mnt/us/koreader` |
+| Root | `root:x:0:0:root:/mnt/us/root:/bin/sh` (SSH via KOReader's bundled `dropbear`) |
+| Example IP | `<kindle-ip>` (Wi-Fi; may be flaky for 20–60 s while X/KinAMP runs) |
+
+Rootfs is read-only by default. Run `mntroot rw` before touching `/etc` or `/usr`
+and keep backups on `/mnt/us` or `/var/local`.
+
+## What changed (summary)
+
+| Area | Files / offsets | Effect |
+|---|---|---|
+| Fast boot / splash | `/etc/upstart/splash` (stubs), `koreader.conf`, `koreader.sh` (skip pillow disable LIPC wait), `x.conf` (`start on manual_x`) | Boot straight into KOReader in ~20–21 s, no X, ~223 MB free |
+| Boot chain | `jobman_recovery.conf.disabled`, `system_setup_after_shpm.conf` (`start on started system_setup`) | Remove third-party jobman recovery delay and keep Amazon setup chain running |
+| SSH | `koreader.conf` (dropbear on `:3344`, iptables), `/etc/motd` emptied | Early root SSH, no login NOTICE/ERROR popup |
+| KOReader UX | `patches/2-kindle-{home,quick-settings,frontlight-sysfs,exit-reboot}.lua`, `settings.reader.lua`, `settings/gestures.lua` | Kindle-like Home, Quick settings shade, sysfs frontlight, poweroff screen blank, tuned e-ink settings |
+| KinAMP launch | `/mnt/us/documents/kinamp.sh` wrapper, `x.conf` manual start | X runs only while KinAMP is open; closing KinAMP stops X and restarts KOReader |
+| KinAMP Bluetooth picker | `KinAMP` binary patch at `0x86a0`; `bt_menu.lua`, `bt_menu.sh` | Bluetooth button opens GTK device picker instead of hanging on stopped `com.lab126.pillow` |
+| Stereo audio (mixer) | `audiomgrd` at `0x5edc` (`mov r2,#1` → `mov r2,#2`) | Mixer output / UIPC stream is 2-channel stereo (48 kHz) |
+| Stereo audio (A2DP) | `libbluetooth.so` at `0xdbfe8` (`num_channel=1` → `2`) and `0xde770` (force SBC Stereo mode) | Fixes root cause: PCM feeding told the SBC upsampler it was mono; L/R now preserved |
+
+## Repo map
+
+```
+README.md                              this file
+docs/01-fast-boot-and-ssh.md           splash, upstart chain, early KOReader, SSH/motd, profile
+docs/02-koreader-ux.md                 Home/History, Quick settings, settings/gestures
+docs/03-frontlight-poweroff.md         sysfs frontlight patch + Exit poweroff/reboot clear
+docs/04-on-demand-x-and-kinamp.md      manual_x, kinamp.sh wrapper, KinAMP binary patch
+docs/05-bluetooth-picker.md            bt_menu.lua/sh GTK picker details
+docs/06-bluetooth-stereo.md            root cause, offsets, verification, test tones
+docs/07-verification-and-recovery.md   checks, backup list, restore commands
+docs/08-investigation-log.md           dead ends / lessons learned
+docs/legacy_boot_timeline_sample.txt   one old boot trace kept for reference
+
+device/                                exact copies of edited files pulled from the Kindle
+  etc/upstart/                         koreader.conf, x.conf, system_setup_after_shpm.conf, ...
+  etc/profile
+  mnt/us/koreader/koreader.sh(+bak), patches/, settings.reader.lua, settings/gestures.lua,
+                 frontend/ui/elements/{filemanager,reader}_menu_order.lua
+  mnt/us/KinAMP/bt_menu.lua, bt_menu.sh, startkinamp.sh
+  mnt/us/documents/kinamp.sh
+  mnt/us/frontlight.conf
+  var/local/koreader-ux-backup/motd.bak
+
+patches/                               KinAMP Thumb snippet source (.S)
+tools/patch_binaries.py                reproducible offline binary patcher (verifies md5s)
+tools/make_test_tones.py               left-only/right-only 440 Hz stereo WAV generator
+tools/verify_bt_stereo.lua             on-device check of libbluetooth PCM/SBC fields
+tools/device-debug/                    small LuaJIT /proc/<pid>/mem helpers used during debugging
+```
+
+`device/` mirrors the device paths, so a file at `device/etc/upstart/x.conf`
+belongs at `/etc/upstart/x.conf`.
+
+## Binary patches at a glance
+
+Run `tools/patch_binaries.py` on stock binaries dumped from the Kindle:
+
+```sh
+python3 tools/patch_binaries.py \
+  --audiomgrd /path/to/stock/audiomgrd \
+  --libbluetooth /path/to/stock/libbluetooth.so \
+  --kinamp /path/to/stock/KinAMP \
+  --outdir out/
+```
+
+| Binary | Stock md5 | Patched md5 | Patch sites |
+|---|---|---|---|
+| `/usr/bin/audiomgrd` | `749d1f61e6ec7359b756b9eac5b4740c` | `3255f775a1c65a9b1f9e151a81d1a3b0` | `0x5edc`: `0120a0e3` → `0220a0e3` (`mov r2,#1` → `mov r2,#2`) |
+| `/usr/lib/libbluetooth.so` | `5607a4b1e0bb44ce22f0bfa17a6d17db` | `57a97331bccddd3f78bc35408207c492` | `0xde770`: `0a20dae5` → `0220a0e3`; `0xdbfe8`: `0130a0e3` → `0230a0e3` |
+| `/mnt/us/KinAMP/KinAMP` | `9b5a05bf72a038882a7dfb7cf9fb07bd` | `f4b815242d3765537d020550dd70ffcb` | `0x86a0`: 74-byte Thumb routine → `system("sh /mnt/us/KinAMP/bt_menu.sh >/dev/null 2>&1 &")` |
+
+On-device quick recipes (after `mntroot rw`, with backups made):
+
+```sh
+# audiomgrd (2-channel mixer output)
+printf '\002\040\240\343' | dd of=/usr/bin/audiomgrd bs=1 seek=$((0x5edc)) conv=notrunc
+
+# libbluetooth.so (SBC mode stereo + PCM num_channel=2)
+printf '\002\040\240\343' | dd of=/usr/lib/libbluetooth.so bs=1 seek=$((0xde770)) conv=notrunc
+printf '\002\060\240\343' | dd of=/usr/lib/libbluetooth.so bs=1 seek=$((0xdbfe8)) conv=notrunc
+```
+
+(`printf` octal escapes: `\002\040\240\343` = `02 20 a0 e3`, `\002\060\240\343` =
+`02 30 a0 e3`.) For `KinAMP`, use the Python patcher — the embedded string and
+Thumb call sequence are easier to get right that way.
+
+## Result / verification snapshot
+
+- **Boot**: `reader.lua` running ~20–21 s after boot, `Xorg` not running, ~223 MB
+  `MemAvailable`.
+- **SSH**: `ssh -p 3344 root@<kindle-ip>` works early, no banner noise.
+- **KOReader**: Home = History cover grid ("Home / Recently read"), top-right
+  corner tap opens Quick settings, sysfs frontlight slider persists to
+  `/mnt/us/frontlight.conf`, Exit → Power off blanks the e-ink screen.
+- **KinAMP**: Bluetooth button opens picker; closing KinAMP stops X and returns
+  to KOReader.
+- **Stereo**: with WH-CH720N (`AA:BB:CC:DD:EE:FF`), left-only test tone plays
+  only in the left ear and right-only tone only in the right ear; runtime
+  checks show `sampling_freq=48000, num_channel=2, bit_per_sample=16` and SBC
+  `channels=2, mode=2 (Stereo)`.
+
+## Notes before sharing / reusing
+
+- `device/mnt/us/koreader/settings.reader.lua` is the real user config; `device_id`
+  has been redacted in this repo. Check for personal paths before publishing.
+- No passwords/SSH keys are included. The SSH examples use an `SSH_ASKPASS`
+  helper or keys of your own.
+- `/mnt/us/koreader/plugins/kinamp.koplugin/` (existing KOReader plugin for the
+  background player) is not part of these edits and is not copied here.
+- Test on a device you can recover; keep the stock backups listed in
+  `docs/07-verification-and-recovery.md`.

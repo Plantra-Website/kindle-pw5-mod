@@ -1,0 +1,12 @@
+#################################################
+#  N O T I C E  *  N O T I C E  *  N O T I C E  # 
+#################################################
+Rootfs is mounted read-only. Invoke mntroot rw to
+switch back to a writable rootfs.
+#################################################
+#####################################################
+#       E R R O R  *  E R R O R  *  E R R O R       #
+#####################################################
+#     stored failed to start. Reboot limit reached     
+#    REBOOTS=2, REBOOT_LIMIT=1    
+#####################################################
