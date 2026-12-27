@@ -319,3 +319,134 @@ is forced.
 5. **Test suite**: keep the benchmark page/HTTP reporter and trace logs out of
    the repo; `eink_tune.so` should remain optional/toggleable via x.conf so a
    stock X session can be restored by removing the LD_PRELOAD env lines.
+
+## Profiling round 3 (2026-12-27): cleanup, DU/A2, full-width Chromium, IGL scheduling
+
+### A2 ghosting cleanup in `eink_tune.c`
+
+Implemented in the shim (defaults on):
+
+- `idle_clean` (`EINK_TUNE_IDLE_CLEAN=1`): first partial AUTO update after a
+  pause (`EINK_TUNE_IDLE_MS`, default **600 ms**) uses `clean_wave` (default
+  `257` AUTO partial, grayscale) instead of A2. If the previous update was fast
+  and `union_idle=1`, the rect is unioned (clamped to 1236×1648) with the last
+  fast rect so the quantized region is repainted in grayscale.
+- `EINK_TUNE_CLEAN_EVERY=24`: every 24th update in a rapid burst uses `clean_wave`
+  as a grayscale cleanup frame; `0` disables periodic cleanup.
+- `EINK_TUNE_UNION_IDLE=1`: first small partial update after a pause also
+  repaints `union(last_fast_rect, current_rect)` in AUTO (fallback for when a
+  small tap follows video/scroll). Tested indirectly: IGL usually coalesces the
+  first post-video damage into a large rect, which takes the `clean-idle` path
+  directly (`tag=clean-idle` observed on 1.2–3 s gaps; `tag=clean-nth` observed
+  every 24 fast frames).
+- Important bug found while tuning: an idle threshold of **300 ms** made cleanup
+  self-sustaining, because an AUTO cleanup itself takes ~330 ms, so every next
+  update was >300 ms later and also got cleaned, never returning to A2. The
+  threshold must exceed the cleanup waveform duration; default is now **600 ms**.
+- Cleanup runs on the next `SEND_UPDATE_MTK`/damage. No background timer thread
+  was added because it would need a marker outside IGL’s allocator and could
+  race IGL’s completion-marker queue.
+
+### DU vs A2 and split thresholds
+
+`EINK_TUNE_WAVE_MED` + `EINK_TUNE_LARGE_AREA` implement an optional two-tier
+policy: medium rects use `WAVE_MED`, very large rects use `WAVE_PARTIAL`.
+Verified with `WAVE_MED=1` (DU), `LARGE_AREA=400000`, `WAVE_PARTIAL=6` (A2):
+half-width video rect (616×462, 284,592 px) used DU (`257->1`, 27 SENDs) while
+full-screen/large updates (>400k px) used A2 (`257->6`, 4 SENDs). Default config
+leaves `WAVE_MED` unset (A2 for all ≥100k px) for video speed.
+
+Scroll test (text-heavy 3000-line page, full-screen auto-scroll, 6 s):
+
+| Waveform for large partial | rAF | Fast SENDs | Observed behavior |
+|---|---:|---:|---|
+| A2 (6) | 0.69 fps (5 frames/7.26 s) | 31 | 1 clean-nth, 5 clean-idle |
+| DU (1) | 0.88 fps (6 frames/6.86 s) | 18 | 4 clean-idle |
+
+Full-screen text scroll is **Chromium paint-bound** (~1.1–1.4 s/frame), not
+panel-bound; DU vs A2 barely matters for rAF, though A2 produces ~1.7× more
+panel updates. Half-width video with DU kept rAF ~34 fps vs ~37–40 fps with
+A2; DU is a reasonable grayscale fallback for medium UI rects via `WAVE_MED=1`.
+
+### Why full-width video is ~9 fps: Chromium software compositor, not Xorg
+
+Full-width baseline (`w=616` CSS at DSF=2 → 1232×924 physical, 10 s clip,
+production config):
+
+| Measurement | Result |
+|---|---:|
+| rAF | 8.96–9.09 fps |
+| Decoder frames / dropped | 490 / 309 |
+| `gpu-process` CPU | **437 ticks / 5 s (~87% of one core)** |
+| renderer CPU | 246 ticks / 5 s (~49% of one core) |
+| Xorg CPU | 18 ticks / 5 s (~3.6% of one core) |
+| awesome CPU | 5 ticks / 5 s (~1%) |
+| Total Chromium+X | ~1.4 cores of 4 |
+
+- **No ShadowFB / no Xorg conversion:** `mtk_drv.so` imports no shadowfb
+  symbols, Xorg log shows `Depth 8`, `StaticGray`, `FormatEPDC=Y8`, direct
+  `fbdevHWMapVidmem` mapping, and only `BackingStore`/`NoAccel` options. Xorg
+  and awesome together are <5% of CPU; the cost is in Chromium's software
+  compositor (`--type=gpu-process`) plus renderer.
+- `image-rendering: pixelated` on the video: rAF 8.35 fps vs 9.09 baseline, no
+  gain (GPU-process ~467 ticks). Bilinear scaling is not the main cost.
+- Canvas test (no VP8 decode; 616×462 canvas CSS-scaled to 616px at DSF2):
+  rAF **3.86 fps**, renderer 282 ticks, gpu-process 257 ticks. Removing video
+  decode makes rAF *worse*; VP8 decode is not the full-width bottleneck.
+- DSF test (same physical 1232×924 video):
+  - DSF=2, window 618×824, video CSS 616px: rAF 9.09, gpu-process 437 ticks,
+    renderer 246 ticks.
+  - **DSF=1**, window 1236×1648, video CSS 1232px: rAF **11.85**, gpu-process
+    **224 ticks**, renderer **153 ticks**. DSF=2 adds roughly 2× compositing CPU
+    at identical physical video pixels. Trade-off: at DSF=1 a 1236-CSS-px page
+    fills the screen but UI text is physically half-size unless page zoom/CSS is
+    adjusted.
+  - DSF=1.5, window 824×1099, video CSS 821px: rAF 9.33, gpu-process 411 ticks,
+    renderer 273 ticks; fractional DSF gives no gain.
+- Raster flags test: `--num-raster-threads=4` and removing
+  `--enable-low-end-device-mode` gave rAF **8.17 fps** vs 9.09 baseline (CPU
+  slightly lower: gpu 393 / renderer 236 ticks) — no rAF gain, reverted. Keep
+  current flags.
+
+### IGL serialization / XDamage coalescing
+
+From trace + `liblab126IGL.so` disassembly:
+
+- `lxinit` sets `MXCFB_SET_UPDATE_SCHEME` (`0x40044632`) = **2**
+  (`QUEUE_AND_MERGE`) at X start; IGL’s queue merges/coalesces overlapping or
+  adjacent damages, which is why a small DOM change can arrive as a large
+  1232×1500-ish rect.
+- `liblab126IGL.so` has no `getenv` import and no poll loop; it is event-driven
+  by XDamage and uses a dedicated wait thread. For each submitted update the
+  sequence is `SEND_UPDATE_MTK` → `WAIT_FOR_ANY_UPDATE_COMPLETE` (same marker);
+  the next queued SEND happens only after that wait returns. IGL does **not**
+  use the per-marker `WAIT_FOR_UPDATE_COMPLETE` on the hot path (only
+  `0xc0044637` wait-any appears in traces).
+- Half-width A2 (no cleanup): wait median **115 ms**, next SEND median **~4 ms**
+  after wait return → essentially no idle gap; the wait is the frame limit.
+- Full-width A2 current runs: wait median **~142 ms** (earlier run ~119 ms;
+  waveform timing varies), next SEND median **15–28 ms** after wait return.
+  Part of that gap is Chromium frame availability; part is IGL thread/wakeup.
+  Thus pipelining could only recover the small post-wait gap and would overlap
+  updates, risking collisions/ghosting; not implemented.
+- No hidden IGL env tunables or debug params for the wait thread were found.
+  The Lua layer calls `ligl.display_damage_notify()` immediately on XDamage;
+  T0/T1 timers are only used for window/app triggers, not normal browser frames.
+
+### Hardware / thermal headroom
+
+- CPU governor: `performance` on both cpu0/cpu1 clusters; current frequency
+  **1,000,000 kHz** on all cores (no scaling down).
+- Thermal at check time: `mtktscpu` 25.2°C, `mtktsAP` 23.0°C, PCB ~22°C; battery
+  22°C. No thermal throttling observed. CPU is not the missing headroom; the
+  remaining full-width cost is software compositing work in Chromium.
+
+### Notes for future work
+
+- If visual quality with A2 is unacceptable, `EINK_TUNE_WAVE_PARTIAL=1` (DU) or
+  the `WAVE_MED`/`LARGE_AREA` split are available without code changes.
+- Potential full-width improvement: reduce Chromium software compositor work
+  (Gray8/video layer path, DSF/zoom strategy, hiding keyboard area) rather than
+  touching Xorg or hwtcon.
+- `eink_tune.so` production config writes no log; tracing requires adding
+  `EINK_TUNE_LOG=/var/local/ioctl_trace.log` temporarily.

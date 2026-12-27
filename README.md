@@ -47,7 +47,7 @@ and keep backups on `/mnt/us` or `/var/local`.
 | Stereo audio (A2DP) | `libbluetooth.so` at `0xdbfe8` (`num_channel=1` → `2`) | Fixes root cause: PCM feeding told the SBC upsampler it was mono; L/R now preserved. Stock SBC negotiation is kept so both WH-CH720N (Stereo) and JBL Charge 5 (Joint Stereo) work |
 | Navidrome streaming | `kinamp.koplugin/kinamp_navidrome*.lua`, patched `kinamp_backend.lua`/`kinamp_player.lua`/`main.lua` | Browse/stream albums, playlists, random songs and search from Navidrome over HTTP(S) through KinAMP-minimal; config in `/mnt/us/KinAMP/.navidrome.conf` (not in repo) |
 | Sleep / auto-suspend | `/usr/bin/powerd` at `0x14888` (`mov r0,#1; bx lr`), `settings.reader.lua` (`auto_suspend_timeout_seconds = 600`) | powerd's boot-splash/framework-ready check no longer blocks the power button when the Amazon framework is stopped; Exit → Sleep, auto-suspend and power-button wake work |
-| Chromium 112 browser | `browser112/` launcher + KOReader plugin; `ui/base/x/x11_util.cc` Y8 source patch; `browser112/eink_tune.c` | Launches armhf Chromium 112 on the on-demand 8-bit Y8 X session from KOReader Tools → Web browser, with bottom matchbox keyboard and return to KOReader. `eink_tune.so` (LD_PRELOAD via x.conf) clears hwtcon `update_flags` and forces A2 for large partial updates (~8.5 panel updates/s vs ~3.4 AUTO, ~0.2 when flags bit 0 is stuck) |
+| Chromium 112 browser | `browser112/` launcher + KOReader plugin; `ui/base/x/x11_util.cc` Y8 source patch; `browser112/eink_tune.c` | Launches armhf Chromium 112 on the on-demand 8-bit Y8 X session from KOReader Tools → Web browser, with bottom matchbox keyboard and return to KOReader. `eink_tune.so` (LD_PRELOAD via x.conf) clears hwtcon `update_flags`, forces A2 for large partial updates (~8.5 panel updates/s vs ~3.4 AUTO, ~0.2 when flags bit 0 is stuck), and adds periodic/idle AUTO grayscale cleanup |
 
 ## Repo map
 
@@ -158,7 +158,8 @@ Thumb call sequence are easier to get right that way.
   bottom; closing Chromium stops X and returns to KOReader. The X session
   preloads `/mnt/us/browser112/eink_tune.so`, which resets the hwtcon
   `update_flags` byte left set by KOReader/FBInk and forces A2 on large
-  partial refreshes for faster panel updates (see `docs/12-browser-performance.md`).
+  partial refreshes for faster panel updates, with periodic/idle AUTO grayscale
+  cleanup for ghosting (see `docs/12-browser-performance.md`).
 
 ## License
 

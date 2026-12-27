@@ -76,9 +76,21 @@ extern char **environ;
 
 static int logfd = -2; /* -2 = uninitialised, -1 = disabled */
 static int override_wave_partial = -1;
+static int override_wave_med = -1;
 static int override_wave_full = -1;
 static int min_area_override = 0;
+static int large_area_override = 400000;
 static int reset_flags_on_load = 1;
+static int idle_ms = 600;          /* gap after which a burst is paused; must exceed cleanup (AUTO ~330 ms) */
+static int clean_every = 24;       /* every Nth fast burst update uses clean_wave */
+static int idle_clean = 1;         /* use clean_wave on first update after a pause */
+static int clean_wave = 257;       /* AUTO partial grayscale cleanup */
+static int union_idle = 1;         /* repaint last fast rect union on idle cleanup */
+static int panel_w = 1236, panel_h = 1648;
+static uint32_t fast_streak = 0;
+static int last_was_fast = 0;
+static struct mxcfb_rect last_fast_rect;
+static int64_t last_send_us = 0;
 static uint32_t flags_or = 0, flags_and = 0xffffffffu;
 static int log_all = 0;
 
@@ -202,8 +214,17 @@ static void trace_init(void) {
     }
     const char *s;
     if ((s = env_get2("EINK_TUNE_WAVE_PARTIAL", "IOCTL_TRACE_WAVE_PARTIAL"))) override_wave_partial = parse_int(s);
+    if ((s = env_get2("EINK_TUNE_WAVE_MED", "IOCTL_TRACE_WAVE_MED"))) override_wave_med = parse_int(s);
     if ((s = env_get2("EINK_TUNE_WAVE_FULL", "IOCTL_TRACE_WAVE_FULL"))) override_wave_full = parse_int(s);
     if ((s = env_get2("EINK_TUNE_MIN_AREA", "IOCTL_TRACE_WAVE_MIN_AREA"))) min_area_override = parse_int(s);
+    if ((s = env_get2("EINK_TUNE_LARGE_AREA", "IOCTL_TRACE_LARGE_AREA"))) large_area_override = parse_int(s);
+    if ((s = env_get2("EINK_TUNE_IDLE_MS", "IOCTL_TRACE_IDLE_MS"))) idle_ms = parse_int(s);
+    if ((s = env_get2("EINK_TUNE_CLEAN_EVERY", "IOCTL_TRACE_CLEAN_EVERY"))) clean_every = parse_int(s);
+    if ((s = env_get2("EINK_TUNE_IDLE_CLEAN", "IOCTL_TRACE_IDLE_CLEAN"))) idle_clean = parse_int(s);
+    if ((s = env_get2("EINK_TUNE_CLEAN_WAVE", "IOCTL_TRACE_CLEAN_WAVE"))) clean_wave = parse_int(s);
+    if ((s = env_get2("EINK_TUNE_UNION_IDLE", "IOCTL_TRACE_UNION_IDLE"))) union_idle = parse_int(s);
+    if ((s = env_get2("EINK_TUNE_PANEL_W", "IOCTL_TRACE_PANEL_W"))) panel_w = parse_int(s);
+    if ((s = env_get2("EINK_TUNE_PANEL_H", "IOCTL_TRACE_PANEL_H"))) panel_h = parse_int(s);
     if ((s = env_get2("EINK_TUNE_RESET_FLAGS", "IOCTL_TRACE_RESET_FLAGS"))) reset_flags_on_load = parse_int(s);
     if ((s = env_get2("EINK_TUNE_FLAGS_OR", "IOCTL_TRACE_FLAGS_OR"))) flags_or = (uint32_t)parse_int(s);
     if ((s = env_get2("EINK_TUNE_FLAGS_AND", "IOCTL_TRACE_FLAGS_AND"))) flags_and = (uint32_t)parse_int(s);
@@ -239,6 +260,27 @@ static int is_known(unsigned long req) {
     }
 }
 
+static void rect_union_clamped(struct mxcfb_rect *a, const struct mxcfb_rect *b) {
+    uint32_t al = a->left, at = a->top;
+    uint32_t ar = al + a->width, ab = at + a->height;
+    uint32_t bl = b->left, bt = b->top;
+    uint32_t br = bl + b->width, bb = bt + b->height;
+    uint32_t l = al < bl ? al : bl;
+    uint32_t t = at < bt ? at : bt;
+    uint32_t r = ar > br ? ar : br;
+    uint32_t bo = ab > bb ? ab : bb;
+    if (l > (uint32_t)panel_w) l = (uint32_t)panel_w;
+    if (t > (uint32_t)panel_h) t = (uint32_t)panel_h;
+    if (r > (uint32_t)panel_w) r = (uint32_t)panel_w;
+    if (bo > (uint32_t)panel_h) bo = (uint32_t)panel_h;
+    if (r < l) r = l;
+    if (bo < t) bo = t;
+    a->left = l;
+    a->top = t;
+    a->width = r - l;
+    a->height = bo - t;
+}
+
 int trace_ioctl(int fd, unsigned long req, ...) __asm__("ioctl");
 int trace_ioctl(int fd, unsigned long req, ...) {
     /* fetch third argument from stack/register is handled by va_arg without libc:
@@ -255,33 +297,71 @@ int trace_ioctl(int fd, unsigned long req, ...) {
         struct mxcfb_update_data_mtk *u = (struct mxcfb_update_data_mtk *)arg;
         uint32_t ow = u->waveform_mode, of = u->flags;
         uint32_t area = u->update_region.width * u->update_region.height;
-        if (u->update_mode == 0) {
-            if (override_wave_partial >= 0 && u->waveform_mode == 257u &&
-                (min_area_override <= 0 || area >= (uint32_t)min_area_override)) {
-                u->waveform_mode = (uint32_t)override_wave_partial;
+        int64_t now = now_us();
+        int64_t delta = last_send_us ? (now - last_send_us) : 0;
+        int paused = (last_send_us == 0) || (idle_ms <= 0) || (delta >= (int64_t)idle_ms * 1000);
+        int cleaned = 0;
+        const char *tag = "none";
+
+        if (u->update_mode == 0 && u->waveform_mode == 257u) {
+            if (override_wave_partial >= 0 && (min_area_override <= 0 || area >= (uint32_t)min_area_override)) {
+                uint32_t fast_wave = (uint32_t)override_wave_partial;
+                if (override_wave_med >= 0 && area < (uint32_t)large_area_override)
+                    fast_wave = (uint32_t)override_wave_med;
+                if (idle_clean && paused) {
+                    if (union_idle && last_was_fast) rect_union_clamped(&u->update_region, &last_fast_rect);
+                    u->waveform_mode = (uint32_t)clean_wave;
+                    cleaned = 1; tag = "clean-idle";
+                    last_was_fast = 0; fast_streak = 0;
+                } else if (clean_every > 0 && fast_streak + 1 >= (uint32_t)clean_every) {
+                    u->waveform_mode = (uint32_t)clean_wave;
+                    cleaned = 1; tag = "clean-nth";
+                    last_was_fast = 0; fast_streak = 0;
+                } else {
+                    u->waveform_mode = fast_wave;
+                    tag = "fast";
+                    fast_streak++;
+                    last_was_fast = 1;
+                    last_fast_rect = u->update_region;
+                }
+            } else if (override_wave_partial >= 0 && idle_clean && paused && last_was_fast && union_idle) {
+                /* First small partial update after a fast burst: repaint the union
+                 * in grayscale so the previously A2-quantized region snaps back. */
+                rect_union_clamped(&u->update_region, &last_fast_rect);
+                u->waveform_mode = (uint32_t)clean_wave;
+                cleaned = 1; tag = "clean-union";
+                last_was_fast = 0; fast_streak = 0;
             }
         } else {
-            if (override_wave_full >= 0) u->waveform_mode = (uint32_t)override_wave_full;
+            if (u->update_mode != 0) {
+                if (override_wave_full >= 0) u->waveform_mode = (uint32_t)override_wave_full;
+                last_was_fast = 0; fast_streak = 0;
+            }
         }
         u->flags = (u->flags & flags_and) | flags_or;
+        if (cleaned) u->flags &= ~0x2u;
         if (u->waveform_mode == 6u) u->flags |= 0x2u; /* A2 needs EPDC_FLAG_FORCE_MONOCHROME */
+        last_send_us = now;
         long r;
         int64_t t0 = 0;
         if (logfd >= 0) t0 = now_us();
         r = raw_ioctl(fd, req, arg);
         if (logfd >= 0) {
             int64_t dt = now_us() - t0;
+            uint32_t final_area = u->update_region.width * u->update_region.height;
             log_prefix(&o);
             o_str(&o, "SEND rc="); o_i32(&o, (int32_t)r); o_str(&o, " dur_us="); o_i64(&o, dt);
             o_str(&o, " rect="); o_u32(&o, u->update_region.top); o_ch(&o, ',');
             o_u32(&o, u->update_region.left); o_ch(&o, ',');
             o_u32(&o, u->update_region.width); o_ch(&o, ',');
             o_u32(&o, u->update_region.height);
-            o_str(&o, " area="); o_u32(&o, area);
+            o_str(&o, " area="); o_u32(&o, final_area);
             o_str(&o, " wave="); o_u32(&o, ow); o_str(&o, "->"); o_u32(&o, u->waveform_mode);
             o_str(&o, " umode="); o_u32(&o, u->update_mode);
             o_str(&o, " marker="); o_u32(&o, u->update_marker);
             o_str(&o, " flags=0x"); o_hex(&o, of, 8); o_str(&o, "->0x"); o_hex(&o, u->flags, 8);
+            o_str(&o, " tag="); o_str(&o, tag);
+            o_str(&o, " d="); o_i64(&o, delta);
             o_str(&o, " temp="); o_i32(&o, u->temp);
             o_str(&o, " dither="); o_i32(&o, u->dither_mode);
             o_str(&o, " q="); o_i32(&o, u->quant_bit);

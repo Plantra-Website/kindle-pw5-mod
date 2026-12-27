@@ -47,8 +47,26 @@ to render Skia in `kGray_8`.
   ```
 
   Set `EINK_TUNE_WAVE_PARTIAL=1` for DU (~210 ms grayscale) or leave it unset
-  for AUTO. Add `EINK_TUNE_LOG=/tmp/eink_tune.log` only for profiling. A2 is
-  1-bit; see `docs/12-browser-performance.md` for measurements and trade-offs.
+  for AUTO. For a two-tier policy, set `EINK_TUNE_WAVE_MED=1` and
+  `EINK_TUNE_LARGE_AREA=400000`: medium rects (100k–400k px) use DU and very
+  large rects (>400k px, e.g. full-page scroll or full-width video) use A2.
+
+  **A2 ghosting cleanup (defaults on):**
+  - `EINK_TUNE_IDLE_CLEAN=1` — the first large partial update after a pause
+    (`EINK_TUNE_IDLE_MS`, default 600 ms) uses `EINK_TUNE_CLEAN_WAVE` (default
+    `257`, AUTO grayscale) instead of A2, and unions the last fast rect when
+    `EINK_TUNE_UNION_IDLE=1` so the previously quantized region snaps back.
+    The threshold must stay above the ~330 ms AUTO cleanup duration; 300 ms
+    caused cleanup to self-sustain.
+  - `EINK_TUNE_CLEAN_EVERY=24` — every 24th update in a rapid burst uses AUTO
+    as a grayscale cleanup frame; 0 disables periodic cleanup.
+  - `EINK_TUNE_CLEAN_WAVE=257` — cleanup waveform (AUTO partial).
+  - Cleanup is triggered on the next `SEND_UPDATE_MTK`/damage; there is no
+    background timer (a timer would need its own marker and would race IGL's
+    marker queue).
+
+  Add `EINK_TUNE_LOG=/tmp/eink_tune.log` only for profiling. A2 is 1-bit; see
+  `docs/12-browser-performance.md` for measurements and trade-offs.
 
 ## Device paths
 
