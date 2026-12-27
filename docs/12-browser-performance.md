@@ -273,9 +273,9 @@ test; no on-disk `/mnt/wfm` blob was modified):
    full-screen GC16 white refreshes cleared it completely. This was temporary
    image retention rather than permanent damage.
 8. **A2 7-frame 2-minute stress test (temp zone 7 only):** reran the same
-   stress pattern for 120 s, then reloaded the original waveform and ran three
+   stress pattern for 120 s, then reloaded the original waveform and ran four
    full-screen GC16 white refreshes (two from the test script, one verification
-   pass). Dmesg shows the original reload 122 s after the 7-frame load (120 s
+   pass and one user-requested extra pass). Dmesg shows the original reload 122 s after the 7-frame load (120 s
    stress + 2 s sleep) with no `hwtcon` errors; the exact A2/timing summary was
    lost when the SSH output stream stalled after the 30 s progress line (the
    device stayed up and completed the run; at the 30 s rate ~850 A2 frames and
@@ -435,6 +435,6 @@ for all ≥100k px.
   (~108 ms) short-burst checks were visually clean. The 7-frame 1-minute
   full-screen stress test left minor burn-in that cleared after two extra GC16
   white refreshes; the 2-minute stage has completed (original waveform restored,
-  three white GC16 passes) and awaits visual check. Next: 5-minute then
+  four white GC16 passes) and awaits visual check. Next: 5-minute then
   10-minute stages, then only if clean consider 6 frames, all temp zones and
   `eink_tune` integration (with easy rollback to the original blob).
