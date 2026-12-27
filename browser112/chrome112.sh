@@ -18,17 +18,14 @@ cp /etc/resolv.conf "$R/etc/resolv.conf" 2>/dev/null
 [ -e "$R/root/Downloads" ] || ln -s /mnt/us/documents/Downloads "$R/root/Downloads"
 [ -d /mnt/us/documents/Downloads ] || mkdir -p /mnt/us/documents/Downloads
 
-# On-screen keyboard for touch input. Use Kindle's KB layer so awesome anchors
-# it to the bottom instead of centering it as a dialog.
-chroot "$R" /bin/bash -c 'export DISPLAY=:0 HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF-8; exec /usr/bin/matchbox-keyboard' >/tmp/mb112.log 2>&1 &
+# On-screen keyboard for touch input, run as a daemon so it can be toggled.
+# kb_toggle.lua shows a floating "KB" button (bottom-right above the keyboard)
+# that sends _MB_IM_INVOKER_COMMAND Toggle to the keyboard daemon.
+chroot "$R" /bin/bash -c 'export DISPLAY=:0 HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF-8; exec /usr/bin/matchbox-keyboard --daemon' >/tmp/mb112.log 2>&1 &
 MBPID=$!
-i=0
-while [ $i -lt 20 ]; do
-  i=$((i+1))
-  got=$(chroot "$R" /bin/bash -c 'export DISPLAY=:0; f=0; for w in $(xdotool search --name "^Keyboard$" 2>/dev/null); do xdotool set_window --name L:KB_N:keyboard_ID:matchbox-keyboard $w 2>/dev/null && f=1; done; echo $f' 2>/dev/null)
-  [ "$got" = "1" ] && break
-  usleep 300000
-done
+usleep 800000
+DISPLAY=:0 /mnt/us/koreader/luajit /mnt/us/browser112/kb_toggle.lua >/tmp/kbtoggle.log 2>&1 &
+KBPID=$!
 sleep 1
 
 URL="${BROWSER112_URL:-https://www.google.com}"
@@ -61,6 +58,7 @@ WATCH=$!
 
 wait $CPID
 kill "$WATCH" 2>/dev/null
+kill "$KBPID" 2>/dev/null
 kill "$MBPID" 2>/dev/null
 killall -9 matchbox-keyboard matchbox-keyboar 2>/dev/null
 killall -9 chromium-browser chromium-browse 2>/dev/null

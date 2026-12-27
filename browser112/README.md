@@ -16,10 +16,14 @@ to render Skia in `kGray_8`.
   X session (`/sbin/start x`), runs `chrome112.sh`, then stops X, restores 8 bpp
   and restarts KOReader.
 - `chrome112.sh` — mounts the `/var/local/browser112` Ubuntu 18.04 armhf chroot
-  (Chromium 112), starts `matchbox-keyboard` titled as a Kindle `L:KB_...` layer
-  so awesome docks it at the bottom, launches Chromium with a 2x scale in a
+  (Chromium 112), starts `matchbox-keyboard --daemon`, launches the floating
+  `KB` toggle button (`kb_toggle.lua`), launches Chromium with a 2x scale in a
   618×824 window at 0,0, and keeps its X title on the `com.lab126.browser`
   application layer.
+- `kb_toggle.lua` — small host-GTK2 floating `KB` button (bottom-right, just
+  above the keyboard) that sends `_MB_IM_INVOKER_COMMAND` Toggle to the
+  matchbox-keyboard daemon, letting you hide/show the on-screen keyboard. Also
+  accepts `--show` / `--hide` / `--toggle` for CLI use.
 
 ## Device paths
 
