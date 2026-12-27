@@ -27,7 +27,7 @@ STOCK_AUDIOMGRD_MD5 = "749d1f61e6ec7359b756b9eac5b4740c"
 PATCHED_AUDIOMGRD_MD5 = "3255f775a1c65a9b1f9e151a81d1a3b0"
 
 STOCK_LIBBLUETOOTH_MD5 = "5607a4b1e0bb44ce22f0bfa17a6d17db"
-PATCHED_LIBBLUETOOTH_MD5 = "57a97331bccddd3f78bc35408207c492"
+PATCHED_LIBBLUETOOTH_MD5 = "54bc2242507b184920c31b714af77e74"
 
 STOCK_KINAMP_MD5 = "9b5a05bf72a038882a7dfb7cf9fb07bd"
 PATCHED_KINAMP_MD5 = "f4b815242d3765537d020550dd70ffcb"
@@ -76,13 +76,10 @@ def patch_libbluetooth(data: bytes) -> bytes:
     require(data, STOCK_LIBBLUETOOTH_MD5, "libbluetooth.so")
     d = bytearray(data)
 
-    # 1) SBC channel mode -> 2 (Stereo) in the codec-config handler.
-    off = 0xDE770
-    if bytes(d[off:off + 4]) != bytes.fromhex("0a20dae5"):
-        raise SystemExit("libbluetooth.so: unexpected bytes at 0xde770")
-    d[off:off + 4] = bytes.fromhex("0220a0e3")  # ldrb r2,[r10,#0xa] -> mov r2,#2
-
-    # 2) ***The stereo fix***: btif_a2dp_setup_codec hardcodes num_channel=1.
+    # ***The stereo fix***: btif_a2dp_setup_codec hardcodes num_channel=1.
+    # (The earlier optional patch at 0xde770 forcing plain SBC Stereo mode was
+    # reverted: it made JBL Charge 5 silent; stock negotiation gives WH-CH720N
+    # Stereo and JBL Joint Stereo, both preserving L/R.)
     off = 0xDBFE8
     if bytes(d[off:off + 4]) != bytes.fromhex("0130a0e3"):
         raise SystemExit("libbluetooth.so: unexpected bytes at 0xdbfe8")

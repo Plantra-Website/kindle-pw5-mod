@@ -143,7 +143,7 @@ Final SBC params at `F+0x38` (`libbluetooth` base + `0x205588`) after fix:
 ## Final libbluetooth.so hashes
 
 - Stock md5: `5607a4b1e0bb44ce22f0bfa17a6d17db`
-- Patched md5: `57a97331bccddd3f78bc35408207c492`
+- Patched md5: `54bc2242507b184920c31b714af77e74`
 - Patches: `0xde770` (`0a20dae5` -> `0220a0e3`) and `0xdbfe8`
   (`0130a0e3` -> `0230a0e3`)
 - Backups: `/mnt/us/libbluetooth.so.orig` (stock),
@@ -226,3 +226,18 @@ struct; `dumpmem.lua` can snapshot 8 KiB from `0x205550` and look at:
   verify md5 before patching.
 - Auto-reconnect may pick a different paired device first (JBL etc.); use
   `lipc-set-prop -s com.lab126.btfd Connect <MAC>` or the KinAMP picker.
+
+
+## Update: 0xde770 SBC-mode patch reverted (JBL Charge 5 fix)
+
+The optional `0xde770` patch forcing SBC mode=2 (plain Stereo) was reverted to
+stock `ldrb r2,[r10,#0xa]`. With it forced, the JBL Charge 5 connected and
+opened A2DP but produced no sound; after restoring stock negotiation JBL plays
+(`mode=3` = Joint Stereo, still 2 channels / true stereo) and WH-CH720N keeps
+playing (`mode=2` = Stereo). The essential stereo fix remains only the
+`0xdbfe8` `num_channel=2` patch.
+
+- Final libbluetooth md5: `54bc2242507b184920c31b714af77e74`
+- Backup of previous two-patch build:
+  `/var/local/koreader-ux-backup/libbluetooth.so.stereo3-numch2`
+- Stock backup unchanged: `/var/local/koreader-ux-backup/libbluetooth.so.orig`

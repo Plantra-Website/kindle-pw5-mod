@@ -33,7 +33,7 @@ and keep backups on `/mnt/us` or `/var/local`.
 | KinAMP launch | `/mnt/us/documents/kinamp.sh` wrapper, `x.conf` manual start | X runs only while KinAMP is open; closing KinAMP stops X and restarts KOReader |
 | KinAMP Bluetooth picker | `KinAMP` binary patch at `0x86a0`; `bt_menu.lua`, `bt_menu.sh` | Bluetooth button opens GTK device picker instead of hanging on stopped `com.lab126.pillow` |
 | Stereo audio (mixer) | `audiomgrd` at `0x5edc` (`mov r2,#1` → `mov r2,#2`) | Mixer output / UIPC stream is 2-channel stereo (48 kHz) |
-| Stereo audio (A2DP) | `libbluetooth.so` at `0xdbfe8` (`num_channel=1` → `2`) and `0xde770` (force SBC Stereo mode) | Fixes root cause: PCM feeding told the SBC upsampler it was mono; L/R now preserved |
+| Stereo audio (A2DP) | `libbluetooth.so` at `0xdbfe8` (`num_channel=1` → `2`) | Fixes root cause: PCM feeding told the SBC upsampler it was mono; L/R now preserved. Stock SBC negotiation is kept so both WH-CH720N (Stereo) and JBL Charge 5 (Joint Stereo) work |
 | Navidrome streaming | `kinamp.koplugin/kinamp_navidrome*.lua`, patched `kinamp_backend.lua`/`kinamp_player.lua`/`main.lua` | Browse/stream albums, playlists, random songs and search from Navidrome over HTTP(S) through KinAMP-minimal; config in `/mnt/us/KinAMP/.navidrome.conf` (not in repo) |
 
 ## Repo map
@@ -89,7 +89,7 @@ python3 tools/patch_binaries.py \
 | Binary | Stock md5 | Patched md5 | Patch sites |
 |---|---|---|---|
 | `/usr/bin/audiomgrd` | `749d1f61e6ec7359b756b9eac5b4740c` | `3255f775a1c65a9b1f9e151a81d1a3b0` | `0x5edc`: `0120a0e3` → `0220a0e3` (`mov r2,#1` → `mov r2,#2`) |
-| `/usr/lib/libbluetooth.so` | `5607a4b1e0bb44ce22f0bfa17a6d17db` | `57a97331bccddd3f78bc35408207c492` | `0xde770`: `0a20dae5` → `0220a0e3`; `0xdbfe8`: `0130a0e3` → `0230a0e3` |
+| `/usr/lib/libbluetooth.so` | `5607a4b1e0bb44ce22f0bfa17a6d17db` | `54bc2242507b184920c31b714af77e74` | `0xdbfe8`: `0130a0e3` → `0230a0e3` (`num_channel=1` → `2`); stock SBC mode negotiation kept (0xde770 reverted) |
 | `/mnt/us/KinAMP/KinAMP` | `9b5a05bf72a038882a7dfb7cf9fb07bd` | `f4b815242d3765537d020550dd70ffcb` | `0x86a0`: 74-byte Thumb routine → `system("sh /mnt/us/KinAMP/bt_menu.sh >/dev/null 2>&1 &")` |
 
 On-device quick recipes (after `mntroot rw`, with backups made):
@@ -98,13 +98,11 @@ On-device quick recipes (after `mntroot rw`, with backups made):
 # audiomgrd (2-channel mixer output)
 printf '\002\040\240\343' | dd of=/usr/bin/audiomgrd bs=1 seek=$((0x5edc)) conv=notrunc
 
-# libbluetooth.so (SBC mode stereo + PCM num_channel=2)
-printf '\002\040\240\343' | dd of=/usr/lib/libbluetooth.so bs=1 seek=$((0xde770)) conv=notrunc
+# libbluetooth.so (PCM num_channel=2; leave SBC mode negotiation stock)
 printf '\002\060\240\343' | dd of=/usr/lib/libbluetooth.so bs=1 seek=$((0xdbfe8)) conv=notrunc
 ```
 
-(`printf` octal escapes: `\002\040\240\343` = `02 20 a0 e3`, `\002\060\240\343` =
-`02 30 a0 e3`.) For `KinAMP`, use the Python patcher — the embedded string and
+(`printf` octal escapes: `\002\060\240\343` = `02 30 a0 e3`.) For `KinAMP`, use the Python patcher — the embedded string and
 Thumb call sequence are easier to get right that way.
 
 ## Result / verification snapshot

@@ -166,3 +166,12 @@ Cause and fix:
 - Verified manually: disconnect WH-CH720N -> Connect JBL Charge 5 ->
   `BTstate=2`, `BTconnectedDevName=JBL Charge 5`, `bt_a2dp_hw:start_audio_datapath`
   and `BTIF_MEDIA_START_AA_TX` logged, stream playing.
+
+
+## Update: JBL Charge 5 silence
+
+Reverting the optional `0xde770` SBC-mode forcing patch in `libbluetooth.so`
+(keeping `0xdbfe8 num_channel=2`) made the JBL Charge 5 play. JBL negotiates
+SBC Joint Stereo (mode 3); WH-CH720N negotiates Stereo (mode 2). Both are
+2-channel and preserve L/R. Final libbluetooth md5:
+`54bc2242507b184920c31b714af77e74`.
