@@ -247,10 +247,16 @@ test; no on-disk `/mnt/wfm` blob was modified):
    `human_version` and A2 back to ~143 ms.
 5. **A2 custom frame count 10→8 (temp zone 7 only):** after visual check of the
    9-frame test was clean, reloaded an 8-frame copy; A2 duration dropped to
-   **122.43 ms** (~14% faster than 10 frames, ~8.2 Hz theoretical); DU/GC16/
+   **121.3–122.4 ms** (~14% faster than 10 frames, ~8.2 Hz theoretical); DU/GC16/
    AUTO/P2SW unchanged; final GC16 ~426 ms; original reloaded afterwards and
    verified. This is a real break below the ~143 ms A2 floor by truncating two
    waveform frames.
+
+Test procedure for visual checks: after each waveform probe, stop KOReader
+(do not let it redraw), keep the original waveform loaded, and run
+`/mnt/us/eink_white` (static helper: fills the framebuffer white and issues a
+full GC16 refresh, ~425 ms) so the panel is a uniform white page for inspecting
+ghosting/banding. Restart KOReader with `/sbin/start koreader` after inspection.
 
 Safety caveats for custom waveform frames: reducing frame count truncates the
 last drive phases and can leave incomplete pigment migration, ghosting, DC
