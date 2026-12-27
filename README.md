@@ -34,6 +34,7 @@ and keep backups on `/mnt/us` or `/var/local`.
 | KinAMP Bluetooth picker | `KinAMP` binary patch at `0x86a0`; `bt_menu.lua`, `bt_menu.sh` | Bluetooth button opens GTK device picker instead of hanging on stopped `com.lab126.pillow` |
 | Stereo audio (mixer) | `audiomgrd` at `0x5edc` (`mov r2,#1` → `mov r2,#2`) | Mixer output / UIPC stream is 2-channel stereo (48 kHz) |
 | Stereo audio (A2DP) | `libbluetooth.so` at `0xdbfe8` (`num_channel=1` → `2`) and `0xde770` (force SBC Stereo mode) | Fixes root cause: PCM feeding told the SBC upsampler it was mono; L/R now preserved |
+| Navidrome streaming | `kinamp.koplugin/kinamp_navidrome*.lua`, patched `kinamp_backend.lua`/`kinamp_player.lua`/`main.lua` | Browse/stream albums, playlists, random songs and search from Navidrome over HTTP(S) through KinAMP-minimal; config in `/mnt/us/KinAMP/.navidrome.conf` (not in repo) |
 
 ## Repo map
 
@@ -47,7 +48,10 @@ docs/05-bluetooth-picker.md            bt_menu.lua/sh GTK picker details
 docs/06-bluetooth-stereo.md            root cause, offsets, verification, test tones
 docs/07-verification-and-recovery.md   checks, backup list, restore commands
 docs/08-investigation-log.md           dead ends / lessons learned
+docs/09-navidrome.md                   Navidrome/Subsonic streaming browser in the KinAMP plugin
 docs/legacy_boot_timeline_sample.txt   one old boot trace kept for reference
+
+navidrome/                             custom Navidrome modules + modified KinAMP plugin files + UI mock test
 
 device/                                exact copies of edited files pulled from the Kindle
   etc/upstart/                         koreader.conf, x.conf, system_setup_after_shpm.conf, ...
@@ -55,6 +59,7 @@ device/                                exact copies of edited files pulled from 
   mnt/us/koreader/koreader.sh(+bak), patches/, settings.reader.lua, settings/gestures.lua,
                  frontend/ui/elements/{filemanager,reader}_menu_order.lua
   mnt/us/KinAMP/bt_menu.lua, bt_menu.sh, startkinamp.sh
+  mnt/us/koreader/plugins/kinamp.koplugin/  modified plugin files for Navidrome
   mnt/us/documents/kinamp.sh
   mnt/us/frontlight.conf
   var/local/koreader-ux-backup/motd.bak
@@ -123,7 +128,10 @@ Thumb call sequence are easier to get right that way.
   has been redacted in this repo. Check for personal paths before publishing.
 - No passwords/SSH keys are included. The SSH examples use an `SSH_ASKPASS`
   helper or keys of your own.
-- `/mnt/us/koreader/plugins/kinamp.koplugin/` (existing KOReader plugin for the
-  background player) is not part of these edits and is not copied here.
+- `/mnt/us/koreader/plugins/kinamp.koplugin/` is the existing KOReader plugin
+  for the background player; its original copy is backed up on the Kindle at
+  `/var/local/koreader-ux-backup/kinamp.koplugin-orig`, and the modified
+  Navidrome version is in `navidrome/` (credentials in
+  `/mnt/us/KinAMP/.navidrome.conf` are intentionally not in this repo).
 - Test on a device you can recover; keep the stock backups listed in
   `docs/07-verification-and-recovery.md`.
