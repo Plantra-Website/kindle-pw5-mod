@@ -16,14 +16,26 @@ device (`/dev/zram0`)** in the early boot hook.
 | `vm.swappiness` | `60` (kernel default; not changed by this mod) |
 | Disk swap | none |
 
-Why not a file on `/mnt/us`?
-- `/mnt/us` is mounted through `fuse.fsp` (the Kindle FAT user store). Linux
-  cannot `swapon` a swap file on that filesystem, and FAT/FUSE has no sparse
-  file or swap support.
+Why not a file on `/mnt/us` or `/mnt/base-us`?
+- `/mnt/us` is mounted through `fuse.fsp` (the Kindle user store), with
+  `/mnt/base-us` as the underlying source: `fsp /mnt/base-us /mnt/us ...` in
+  `/proc/mounts`. `/mnt/base-us` is still the FAT/VFAT user partition, not a
+  swap-capable Linux filesystem. Linux cannot `swapon` a swap file on VFAT/FAT
+  (no sparse-file/swapfile activation support; `swapon` returns `EINVAL`), so
+  bypassing FUSE by writing directly into `/mnt/base-us` does not fix it.
+- Writing directly to `/mnt/base-us` also bypasses `fsp`, which is best avoided
+  for normal files because it can break coherency/permissions expectations.
+- A loop device backed by a file on `/mnt/base-us` (`losetup` + `mkswap` +
+  `swapon /dev/loopN`) is theoretically possible, but a terrible swap target:
+  every swapped page hits eMMC/flash through VFAT and the loop layer (slow,
+  high CPU/write amplification, flash wear), and swap-on-loop under memory
+  pressure risks deadlocks. Do not use the 25 GB user partition as pseudo-swap;
+  keep it for books/files.
 - `/dev/root` (ext3) has only ~16 MB free and `/var/local` ~47 MB free on this
   unit (97% / 95% full). A rootfs swap file would consume flash, risk wearing
-  the eMMC, and still be far smaller than zram. zram is the only practical swap
-  on this device.
+  the eMMC, and still be far smaller than zram. Repartitioning eMMC for a real
+  swap partition would destroy/resize the user partition and is not worth it.
+  zram is the only practical swap on this device.
 
 zram is **compressed swap stored in RAM**, not a reservation: a 512 MiB
 `disksize` means the kernel can expose up to 512 MiB of uncompressed swap

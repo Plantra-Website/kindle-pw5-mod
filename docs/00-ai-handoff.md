@@ -81,7 +81,8 @@ Stock backups on device: `/mnt/us/backups/powerd.orig`,
    caused an unexpected reboot during testing.
 6. **BusyBox/shell quirks.** No `ps -o`; use `pidof` or `/proc/*`. No `sleep
    0.5`; use `usleep 500000`. Do not run `eips --help` (it can hang).
-7. **No disk swap.** `/mnt/us` is `fuse.fsp` and cannot host a swap file;
+7. **No disk swap.** `/mnt/us` is `fuse.fsp` over `/mnt/base-us`, which is
+   still the FAT/VFAT user partition (VFAT cannot host a swap file either);
    `/dev/root` and `/var/local` have very little free space. zram is the swap
    (see `docs/11`). Do not `swapoff` with Chromium running under memory pressure.
 8. **Xorg RGB565 is not usable for Chromium on this panel.** The mtk driver/fb
