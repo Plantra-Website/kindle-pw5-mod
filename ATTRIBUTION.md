@@ -124,10 +124,16 @@ consult their own licenses/notices:
 ## This repository's original content
 
 The original documentation, configuration scripts, `browser112/` launchers,
-`bt_menu`, diagnostic tools and patch notes authored for this repo do not
-currently declare a separate repo-wide license. Add a `LICENSE` file for your
-fork if you want to grant explicit terms for those original files; files
-derived from KinAMP/KOReader/Chromium must keep their upstream licenses.
+`bt_menu`, diagnostic tools and patch notes authored for this repo are licensed
+under the **GNU General Public License v3.0 or later** (SPDX:
+`GPL-3.0-or-later`) — see the root [`LICENSE`](LICENSE) file.
+
+Third-party-derived files keep their own upstream licenses (see above):
+KinAMP-derived files are GPL-3.0-or-later, KOReader-derived files are AGPL-3.0,
+and the Chromium patch is BSD-3-Clause. The root GPL-3.0-or-later license does
+not override those terms; when combining them, follow both licenses' terms
+(GPLv3 §13 permits combining with AGPLv3 works). Keep `ATTRIBUTION.md` and
+`LICENSES/` with any fork.
 
 No warranty is provided; modifying a Kindle rootfs and flashing binaries can
 brick the device or void warranties. Test on a recoverable device and keep the

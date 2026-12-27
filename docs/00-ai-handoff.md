@@ -154,6 +154,7 @@ matching the table above; settings `auto_suspend_timeout_seconds = 600`,
 - `docs/10-sleep-and-powerd.md` — powerd pbisplash fix + suspend/resume
 - `docs/11-memory-and-swap.md` — zram swap, resizing, Chromium memory flags
 - `README.md` — summary table, repo map, patch recipes
+- `LICENSE` — GNU GPL v3.0-or-later for this repo's original content
 - `ATTRIBUTION.md` + `LICENSES/` — KinAMP (GPL-3.0), KOReader (AGPL-3.0),
   Chromium (BSD-3-Clause), Amazon firmware exclusion and runtime components
 - `browser112/README.md` — Chromium 112 Y8 browser details

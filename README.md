@@ -67,6 +67,7 @@ docs/10-sleep-and-powerd.md            powerd pbisplash fix, suspend/resume veri
 docs/11-memory-and-swap.md             zram 512 MiB swap, inspection, resizing, Chromium memory flags, no-disk-swap notes
 docs/legacy_boot_timeline_sample.txt   one old boot trace kept for reference
 
+LICENSE                                GNU GPL v3.0-or-later for this repo's original content
 ATTRIBUTION.md                         third-party provenance, licenses and redistributed-file notes
 LICENSES/                              full GPL-3.0, AGPL-3.0 and Chromium BSD-3-Clause texts
 browser112/                            Chromium 112 armhf Y8 browser launcher, KOReader plugin, source patch
@@ -153,6 +154,15 @@ Thumb call sequence are easier to get right that way.
 - **Browser**: KOReader Tools → Web browser launches Chromium 112 on the
   on-demand 8-bit Y8 Xorg session with the on-screen keyboard anchored at the
   bottom; closing Chromium stops X and returns to KOReader.
+
+## License
+
+Original content in this repo is licensed under **GNU GPL v3.0 or later**
+(`GPL-3.0-or-later`) — see [`LICENSE`](LICENSE). Files derived from third-party
+projects remain under their upstream licenses: KinAMP-derived files
+(GPL-3.0-or-later), KOReader-derived files (AGPL-3.0), and the Chromium patch
+(BSD-3-Clause). See [`ATTRIBUTION.md`](ATTRIBUTION.md) and
+[`LICENSES/`](LICENSES/).
 
 ## Reuse / fork notes (what is intentionally not in this repo)
 
