@@ -24,16 +24,40 @@ to render Skia in `kGray_8`.
   above the keyboard) that sends `_MB_IM_INVOKER_COMMAND` Toggle to the
   matchbox-keyboard daemon, letting you hide/show the on-screen keyboard. Also
   accepts `--show` / `--hide` / `--toggle` for CLI use.
+- `eink_tune.c` — libc-free ARMhf `LD_PRELOAD` shim for the real PW5 refresh path
+  (`awesome` → `liblab126IGL` → `/dev/fb0` hwtcon_v2). It clears the
+  `update_flags` low byte that KOReader/FBInk leaves set (otherwise
+  `WAIT_FOR_ANY_UPDATE_COMPLETE` times out every ~2 s and IGL sends only ~one
+  update every 4 s), and optionally overrides large AUTO partial updates
+  (≥ `EINK_TUNE_MIN_AREA` px) to A2 (~115 ms vs ~292 ms AUTO). Small UI updates
+  stay grayscale AUTO. Build:
+
+  ```sh
+  arm-linux-gnueabihf-gcc -nostdlib -shared -fPIC -O2 \
+    -fno-stack-protector -fno-builtin -o eink_tune.so eink_tune.c
+  cp eink_tune.so /mnt/us/browser112/eink_tune.so
+  ```
+
+  `device/etc/upstart/x.conf` loads it with:
+
+  ```
+  env LD_PRELOAD=/mnt/us/browser112/eink_tune.so
+  env EINK_TUNE_WAVE_PARTIAL=6
+  env EINK_TUNE_MIN_AREA=100000
+  ```
+
+  Set `EINK_TUNE_WAVE_PARTIAL=1` for DU (~210 ms grayscale) or leave it unset
+  for AUTO. Add `EINK_TUNE_LOG=/tmp/eink_tune.log` only for profiling. A2 is
+  1-bit; see `docs/12-browser-performance.md` for measurements and trade-offs.
 
 ## Device paths
 
 - `/var/local/browser112` — Ubuntu 18.04 armhf chroot with Chromium 112
   (`/var/local/browser112/usr/lib/chromium-browser/chromium-browser`).
 - `/mnt/us/browser112/browser112.sh`, `chrome112.sh` — launchers.
+- `/mnt/us/browser112/eink_tune.so` — compiled refresh shim (loaded by x.conf).
 - `/mnt/us/koreader/plugins/browser112.koplugin/` — KOReader menu plugin.
 - `/mnt/us/documents/Downloads` — Chromium downloads (symlinked into the chroot).
-
-Until the clean source build replaces it, the installed binary has the Y8 fix at
-file offset `0x3ff3c32` (`00 20` → `0c 20`, `movs r0,#0` → `movs r0,#12` =
-`kGray_8`). Stock backup on the Kindle:
-`/mnt/us/backups/chromium-browser.112.orig`.
+- `/mnt/us/backups/chromium-browser.112.orig` — stock Ubuntu 18.04 Chromium
+  payload backup. The live chroot now uses the source-built Chromium 112
+  (`112.0.5615.49`) with the Y8 patch from `chromium-112-kindle-y8.patch`.

@@ -37,7 +37,7 @@ sources are stopped — do not remove them without understanding those effects.
 | On-demand X / KinAMP | `kinamp.sh` wrapper starts X via `/sbin/start x`, stops it on exit; KinAMP BT button patched to open `bt_menu.sh` picker; BT stack untouched by RAM saver | `docs/04`, `docs/05` |
 | Bluetooth stereo | `audiomgrd` `0x5edc` (`mov r2,#2`), `libbluetooth.so` `0xdbfe8` (`num_channel=2`); stock SBC negotiation kept; verified L/R test tones | `docs/06`, `tools/patch_binaries.py` |
 | Navidrome | Streaming browser in `kinamp.koplugin` + `navidrome/`; config `/mnt/us/KinAMP/.navidrome.conf` is **not** in repo | `docs/09` |
-| Chromium 112 browser | Ubuntu 18.04 armhf chroot at `/var/local/browser112`; launcher `/mnt/us/browser112/`; KOReader plugin Tools → Web browser; 8-bit Y8 Xorg with Skia `kGray_8`; bottom matchbox keyboard; return to KOReader | `browser112/README.md`, `browser112/chromium-112-kindle-y8.patch` |
+| Chromium 112 browser | Ubuntu 18.04 armhf chroot at `/var/local/browser112`; source-built Chromium 112 with Y8 patch; launcher `/mnt/us/browser112/`; KOReader plugin Tools → Web browser; 8-bit Y8 Xorg with Skia `kGray_8`; bottom matchbox keyboard; return to KOReader; `eink_tune.so` LD_PRELOAD via x.conf clears hwtcon `update_flags` and uses A2 for large partial updates | `browser112/README.md`, `browser112/chromium-112-kindle-y8.patch`, `browser112/eink_tune.c`, `docs/12-browser-performance.md` |
 
 ## Binary patches at a glance
 
@@ -49,7 +49,7 @@ All stock/patched MD5s are checked by `tools/patch_binaries.py`:
 | `/usr/bin/audiomgrd` | `749d1f61e6ec7359b756b9eac5b4740c` | `3255f775a1c65a9b1f9e151a81d1a3b0` | `0x5edc`: `mov r2,#1` → `mov r2,#2` (2-channel) |
 | `/usr/lib/libbluetooth.so` | `5607a4b1e0bb44ce22f0bfa17a6d17db` | `54bc2242507b184920c31b714af77e74` | `0xdbfe8`: `0130a0e3` → `0230a0e3` (`num_channel=1` → `2`) |
 | `/mnt/us/KinAMP/KinAMP` | `9b5a05bf72a038882a7dfb7cf9fb07bd` | `f4b815242d3765537d020550dd70ffcb` | `0x86a0`: 74-byte Thumb routine → `system("sh .../bt_menu.sh >/dev/null 2>&1 &")` |
-| `/var/local/browser112/usr/lib/chromium-browser/chromium-browser` | (backup `/mnt/us/backups/chromium-browser.112.orig`) | current Y8-patched binary | `0x3ff3c32`: `00 20` → `0c 20` (`movs r0,#0` → `movs r0,#12` = `kGray_8`) |
+| `/var/local/browser112/usr/lib/chromium-browser/chromium-browser` | stock Ubuntu payload backup `/mnt/us/backups/chromium-browser.112.orig` | source-built Chromium 112.0.5615.49 (Y8 patch built in) | `chromium-112-kindle-y8.patch`; old binary patch was offset `0x3ff3c32` (`movs r0,#0` → `movs r0,#12` = `kGray_8`) |
 
 Stock backups on device: `/mnt/us/backups/powerd.orig`,
 `/mnt/us/backups/chromium-browser.112.orig`; Bluetooth backups
@@ -104,13 +104,11 @@ Stock backups on device: `/mnt/us/backups/powerd.orig`,
     (currently `22`). Older revisions used `3344`; the archived legacy boot
     trace and investigation log still mention that historical port.
 
-## Chromium 112 source-build notes (in progress / not yet installed)
+## Chromium 112 source-build notes (built, installed and verified)
 
-The working browser today is the binary-patched Ubuntu 18.04 armhf Chromium 112
-to confirm the approach. The clean armv7 source build (`112.0.5615.49`) was still
-running on the build host when this was written (≈13.6k / 19.3k ninja edges, no
-failures, detached build with an automated failure watcher). Key build settings
-used:
+The clean armv7 source build (`112.0.5615.49`) completed and is installed in the
+browser chroot; the old Ubuntu 18.04 Chromium payload is kept only as a backup
+on the device/Mac. Key build settings used:
 
 - armv7 hard-float, `-mfpu=neon-vfpv4 -mthumb -mtune=cortex-a53`, clang-16/lld
 - bionic glibc 2.27 sysroot, `host_cpu="arm"`
@@ -175,7 +173,7 @@ matching the table above; settings `auto_suspend_timeout_seconds = 600`,
 - `docs/09-navidrome.md` — Navidrome streaming in KinAMP
 - `docs/10-sleep-and-powerd.md` — powerd pbisplash fix + suspend/resume
 - `docs/11-memory-and-swap.md` — zram swap, resizing, Chromium memory flags
-- `docs/12-browser-performance.md` — measured browser/video fps, damage/paint path, optimization roadmap
+- `docs/12-browser-performance.md` — measured browser/video fps, damage/paint path, hwtcon/IGL profiling, `eink_tune`, optimization roadmap
 - `README.md` — summary table, repo map, patch recipes
 - `LICENSE` — GNU GPL v3.0-or-later for this repo's original content
 - `ATTRIBUTION.md` + `LICENSES/` — KinAMP (GPL-3.0), KOReader (AGPL-3.0),

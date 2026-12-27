@@ -33,8 +33,11 @@ Other measurements:
   could use `/dev/shm`, 237 MB tmpfs): **8.7 fps** vs 9.0 — no meaningful gain.
   IPC shared memory is not the bottleneck.
 - Video decoding itself is not the main limit: shrinking the painted video area
-  4× increased rAF 6× and brought playback close to real-time. Paint/update
-  throughput on this panel/stack is roughly area-proportional (~10–15 MP/s).
+  4× increased rAF 6× and brought playback close to real-time. That rAF gain is
+  mostly **Chromium CPU raster/paint** scaling with area; the later direct
+  ioctl trace (below) showed the panel waveform duration is largely independent
+  of area. rAF is not a measurement of how many times the panel actually
+  refreshed.
 
 ## What the rendering path actually does
 
@@ -53,9 +56,9 @@ Checked in Chromium `112.0.5615.49` source:
   Xorg; full-screen video/full-page scroll has a large damage rectangle, while
   small DOM/CSS changes should be cheap.
 - `mtk_drv.so` exposes only EPDC `FormatEPDC` (`Y8`/`Y8INV`/`RGB565`), `Rotate`,
-  and backing-store options; there is no obvious exposed partial-update/refresh
-  toggle there. The e-ink/EPDC update appears to be the area-proportional
-  limiter together with CPU paint.
+  and backing-store options; it does not submit e-ink updates. The actual panel
+  refresh path is `awesome` → `liblab126IGL.so` → `/dev/fb0` hwtcon_v2 ioctls
+  (see the profiling section below).
 
 ## Optimization roadmap (ranked by expected gain)
 
@@ -100,20 +103,26 @@ Checked in Chromium `112.0.5615.49` source:
      may improve page loading/cache/JS code-cache I/O (not paint FPS).
    - Consider 1 GiB zram (512 MiB is ~75 MB used under browser load); stop idle
      Bluetooth/audio daemons during browsing if not listening.
-6. **Xorg / kernel**
-   - Partial damage reaches X11 already; the remaining limit seems to be
-     paint/EPDC cost proportional to area. `mtk_drv` has no exposed fast-path
-     knob to try except `BackingStore`/`NoAccel`; changing `NoAccel` or EPDC
-     update mode would require deeper driver/kernel reverse engineering and is
-     risky.
+6. **Xorg / kernel / IGL**
+   - Partial damage reaches X11 already. `mtk_drv` has no fast-path knob and is
+     not on the refresh-submit path; `awesome`/`liblab126IGL` is. The practical
+     userspace fix is `browser112/eink_tune.c` (LD_PRELOAD shim): reset the
+     hwtcon `update_flags` low byte and select a faster waveform (A2) for large
+     partial updates. See the profiling section below for measurements.
 
 ## Practical expectations
 
-- Static/idle page: ~60 fps loop.
-- Small updating region (616×462 physical): ~50 fps.
-- Full-width video (1232×924 physical) on this panel/CPU: ~9 fps, regardless of
-  codec; 960×720@60 fps is far too heavy—transcode to 480×360/24 fps WebM (or
-  H.264 after rebuild) and/or show it at half-width.
+- Static/idle page: ~60 fps loop, no panel refresh when nothing changes.
+- rAF is the page/JS loop rate, **not** the panel refresh rate. Direct ioctl
+  traces below show the panel itself tops out around ~8.5 updates/s with the
+  fastest A2 waveform (~115 ms per waveform) and ~3.4 updates/s with AUTO
+  partial (~292 ms), regardless of whether the rect is 0.28 MP or 2 MP.
+- Small updating region (616×462 physical): Chromium can loop at ~37–44 fps;
+  with `eink_tune` + A2 the panel refreshes ~8.5–9 times/s.
+- Full-width video (1232×924 physical) on this panel/CPU: Chromium raster/JS
+  is ~9.5 fps (~105 ms/frame); A2 panel updates ~5/s in the same test. 960×720@60
+  fps is far too heavy—transcode to 480×360/24 fps WebM (or H.264 after rebuild)
+  and/or show it at half-width.
 
 ## Panel / update path: PW5 is MediaTek hwtcon_v2 (not MXC EPDC)
 
@@ -153,3 +162,160 @@ Implications:
   X11 submit time, and hwtcon completion time, and benchmark FBInk waveform
   timings (DU/A2 vs GC16) on a small rect to confirm what the PW5 driver
   actually honors.
+
+## Profiling round 2 (2026-12-27): real refresh path and `eink_tune`
+
+### Who actually submits e-ink updates?
+
+The Xorg `mtk_drv.so` path ends at the framebuffer mapping; it never calls
+`MXCFB_SEND_UPDATE_MTK`. Live `/dev/fb0` holders during an X session were
+`Xorg`, `awesome`, and `blanket`; `awesome` links `liblab126IGL.so` (the Kindle
+graphics/e-ink library), and its symbols include
+`ligl_display_eink_v2_refresh_rect`, `prv_display_eink_v2_send_ioctl`,
+`prv_display_eink_v2_wait_for_completion_thread`, queues, collision handling,
+and `_update_fast_mode_flag_to_driver`.
+
+Confirmed path:
+
+```
+Chromium (Y8 SHM damage) -> Xorg mtk fbdev -> XDamage -> awesome
+  -> liblab126IGL -> ioctl(/dev/fb0, 0x4060462e) -> hwtcon_v2 -> panel
+```
+
+So patching `mtk_drv.so` (or FBInk, which Chromium never uses) cannot change
+browser refresh. The effective place for a userspace patch is `liblab126IGL`'s
+ioctl boundary, which is what `browser112/eink_tune.c` interposes.
+
+### The `update_flags` bit-0 trap (largest single finding)
+
+`hwtcon_v2` keeps a per-fb `update_flags` byte (`priv+0x1298`), read/written by
+`MXCFB_GET/SET_UPDATE_FLAGS_MTK` (`0xc004463c` / `0x4004463b`). On this PW5,
+**KOReader leaves update_flags = 1 after it starts/restarts** (observed right
+after `browser112.sh` returns to KOReader, and `GET_UPDATE_FLAGS` reports 1).
+The kernel's `store_completed_markers()` and `complete_markers_avail()` both do:
+
+```c
+if (hwtcon_fb_get_grayscale() == 2 || (update_flags & 1)) return -1; // skip completions
+```
+
+When bit 0 is set, no completion markers are stored; `WAIT_FOR_ANY_UPDATE_COMPLETE`
+times out after ~2.08 s (`schedule_timeout(200)` jiffies) every time and
+`liblab126IGL`'s wait thread falls into a ~4.16 s dispatch loop. In the first
+half-width video trace (flags=1) there were only **6 SEND ioctls total and just
+1 video update in 10 s**, while `WAIT_ANY` always returned after ~2.08 s with
+zero markers. rAF was 32.5 fps, but the panel was essentially not refreshing.
+
+Clearing low byte (`SET_UPDATE_FLAGS = 0x80000000`) makes the same ioctl return
+`rc=4` with the completed marker after the real waveform duration, and updates
+flow normally. `eink_tune.so` does this in a constructor on load and logs
+`INIT reset_update_flags rc=0`, so every X session starts from flags=0 without
+touching KOReader or FBInk.
+
+The same constructor reset matters whenever X is restarted: after returning to
+KOReader, querying `fbvinfo` showed flags=1 again, and clearing it manually
+stayed 0 while KOReader ran. So this is not a one-time cleanup; it must happen
+at browser/X start.
+
+### Measured waveform durations (real PW5, ioctl trace)
+
+Direct timestamps around `MXCFB_SEND_UPDATE_MTK` (0x4060462e) and
+`WAIT_FOR_ANY_UPDATE_COMPLETE` (0xc0044637), with flags cleared. Durations are
+wall time from SEND return to marker-completion wakeup; ioctl submit itself was
+mostly **0.1–5 ms** (worst ~22 ms), so submit overhead is negligible.
+
+| Waveform (partial, umode=0) | Rect tested | Completion (median) | Notes |
+|---|---:|---:|---|
+| AUTO (257) | 616×462 / 1236×1648 | **~292 ms** (full GC16 flash ~365 ms) | default IGL choice |
+| A2 (6) | 616×462 | **~115 ms** | 1-bit; needs `EPDC_FLAG_FORCE_MONOCHROME` (0x2) |
+| A2 (6) | 1236×1648 full screen | **~113 ms** | essentially area-independent |
+| DU (1) | 616×462 | **~210 ms** | grayscale |
+| DU4 (7) | 616×462 | **~915 ms** (tail) | unexpectedly slow; avoid |
+
+Panel completion time is dominated by the waveform LUT, not by pixel count over
+this range. That corrects the earlier assumption that panel refresh cost is
+area-proportional; Chromium CPU raster does scale with area, but the panel's
+fixed waveform duration (~115 ms A2 floor) dominates actual screen refresh rate.
+`liblab126IGL` serializes one in-flight update (wait thread sends the next queued
+update after the previous marker completes), so panel rate is roughly
+`1 / waveform_duration` (~8.5 updates/s for A2, ~3.4/s for AUTO, ~1.1/s for DU4).
+
+### Video benchmark matrix (badapple WebM, 616×462 source)
+
+`w=308` CSS = 616×462 physical; `w=616` CSS = 1232×924 physical.
+
+| Setup | Video SENDs / span | Video interval median | rAF | Decoder (frames / dropped) |
+|---|---:|---:|---:|---:|
+| flags=1 (stuck), w=308, AUTO | 1 / 10 s (6 total SENDs) | — | 32.5 fps | 458 / 234 |
+| flags=0, w=308, AUTO | 42 / 9.26 s (4.5/s) | 295 ms | 43.8 fps | 516 / 174 |
+| flags=0, w=308, A2 | 104 / 11.12 s (9.4/s) | 119 ms | 36.9–40.5 fps | ~500–523 / ~215–228 |
+| flags=0, w=308, DU | 58 / 9.46 s (6.1/s) | 213 ms | 36.9 fps | 483 / 197 |
+| flags=0, w=308, DU4 | 10 / 10.24 s (1.0/s) | 915 ms | 37.1 fps | 457 / 157 |
+| flags=0, w=616, A2 | 48 / 10.18 s (4.7/s) | 172 ms (wait median 119 ms) | 9.5 fps | 500 / 371 |
+| flags=0, idle page, A2/auto | no video updates | — | 56.3 fps | — |
+
+Interpretation:
+
+- **Half-width video**: Chromium can produce ~37–44 rAF fps, but with AUTO the
+  panel only updates ~4.5 times/s; A2 raises it to ~9 times/s (limited by the
+  ~115 ms waveform + IGL's one-in-flight wait). This is the main improvement.
+- **Full-width video**: rAF stays ~9.5 fps regardless of waveform (~105 ms
+  Chromium raster/frame), so panel A2 (~5 updates/s in this run) is close to
+  the paint rate; making the video smaller helps rAF much more than changing
+  waveform. Full-width rAF is Chromium-paint-bound, not panel-bound.
+- **Small UI updates** (e.g. 96×74 KB toggle, 7,104 px) should stay grayscale
+  AUTO; force A2 only for large partial updates.
+
+### Implementation: `browser112/eink_tune.c`
+
+A ~68 KB libc-free ARMhf `LD_PRELOAD` shim (`eink_tune.so`) loaded via
+`/etc/upstart/x.conf` into lxinit/Xorg/awesome/blanket:
+
+- Constructor opens `/dev/fb0`, issues `MXCFB_SET_UPDATE_FLAGS_MTK` with
+  `0x80000000` (clears the low byte/hwtcon update_flags bug before IGL starts).
+- Interposes `ioctl`: for `MXCFB_SEND_UPDATE_MTK` partial AUTO updates with area
+  ≥ `EINK_TUNE_MIN_AREA`, sets waveform to `EINK_TUNE_WAVE_PARTIAL` (6=A2 by
+  default) and ORs `EPDC_FLAG_FORCE_MONOCHROME` (0x2) when A2. Small UI updates
+  remain AUTO. Full-screen GC16 flashes are untouched.
+- Optional `EINK_TUNE_LOG=/path` traces SEND/WAIT timing; disabled in production
+  (the hot path skips formatting/timing when no log fd is open).
+
+Installed config on the device (`/etc/upstart/x.conf`, repo copy in
+`device/etc/upstart/x.conf`):
+
+```
+env LD_PRELOAD=/mnt/us/browser112/eink_tune.so
+env EINK_TUNE_WAVE_PARTIAL=6
+env EINK_TUNE_MIN_AREA=100000
+```
+
+Verified with flags artificially set to 1 before launch: constructor reset
+flags to 0, large (≥100k px) partial updates became A2 (`257->6`,
+flags `0x2`), small UI updates stayed AUTO (`257->257`), and after the run
+`fbvinfo` showed flags=0. No `/var/local` log is written when
+`EINK_TUNE_LOG` is unset.
+
+Tuning knobs: `EINK_TUNE_WAVE_PARTIAL` (6=A2 fastest/1-bit, 1=DU grayscale
+~210 ms, leave unset for AUTO), `EINK_TUNE_MIN_AREA` (100000 keeps small UI
+grayscale), `EINK_TUNE_RESET_FLAGS=0` to disable constructor reset,
+`EINK_TUNE_LOG=/tmp/...` for tracing only. A2 is 1-bit monochrome; expect harsher
+video/ghosting than AUTO. If that is unacceptable, use DU (1) or leave 0; check
+whether IGL's existing repair/GC16 behavior needs a periodic full flash when A2
+is forced.
+
+### Remaining optimization paths
+
+1. **Beyond ~8.5 updates/s**: IGL waits for each marker before sending the next
+   update. The kernel has multiple LUTs/collision tracking and can pipeline, but
+   the measured A2 completion floor is ~115 ms; pipelining can only recover the
+   small gap and risks collisions/artifacts. Would need a custom updater or
+   patched IGL wait logic plus periodic GC16 clears, and testing for ghosting.
+2. **Chromium paint speed** (full-width is ~105 ms/frame): Gray8 video/image
+   path, reduce draw area/window size (hide keyboard area), fewer raster threads
+   experiments; this is where full-width rAF gains live.
+3. **H.264/AAC build** (`proprietary_codecs=true`, `ffmpeg_branding="Chrome"`)
+   still needed for MP4 playback, not for FPS directly.
+4. **Visual/ghosting test of A2** on real pages/video; fall back to DU or AUTO
+   per taste.
+5. **Test suite**: keep the benchmark page/HTTP reporter and trace logs out of
+   the repo; `eink_tune.so` should remain optional/toggleable via x.conf so a
+   stock X session can be restored by removing the LD_PRELOAD env lines.
