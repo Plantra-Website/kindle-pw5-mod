@@ -199,11 +199,61 @@ framebuffer pixels changed between updates so each update is a real transition.
 - `hwtcon_v2.ko` has internal `debug_*` test symbols (register poke, checksum,
   LUT TCON test, collision simulation, etc.) and an `update_flags` low-byte
   branch (`auto_waveform_replacement`), but no writable sysfs/procfs knob for
-  waveform phase length was found. The actual `400_B158...` waveform blob lives
-  on the unmounted `/mnt/wfm` partition; `/data/init_bin/wf_lut.gz` is a generic
-  `400_B010...` LUT, not the active panel blob. No LUT bytes were modified.
-- Only `/dev/fb0` SEND/WAIT ioctls were used for the probes; final full GC16
-  refresh was issued after stress updates.
+  waveform phase length was found.
+- The active `400_B158_HLD801_ED068KC5C6_TC.bin.gz` blob (148,507 bytes gzip,
+  1,702,336 bytes uncompressed) was copied **read-only** from
+  `/mnt/wfm/waveform_to_use/` on `/dev/mmcblk0p2` (4 MB vfat). `/mnt/wfm` was
+  then unmounted. `/data/init_bin/wf_lut.gz` is a generic `400_B010...` LUT,
+  not the active panel blob.
+- Only `/dev/fb0` SEND/WAIT ioctls and `/proc/hwtcon/cmd` waveform reloads were
+  used; final full GC16 refresh was issued after stress updates.
+
+### Waveform file format and custom-frame experiment
+
+Parsed from `hwtcon_v2.ko` (`wf_lut_waveform_table_init` /
+`wf_lut_get_waveform_len`) and the real `400_B158...` blob:
+
+- `0x0000–0x00BF`: header (name + metadata)
+- `0x00C0–0x08BF`: 32 temp zones × 16 slots × 4-byte big-endian data offsets
+- `0x08C0–0x10BF`: 32 × 16 × 4-byte length entries (first 3 bytes big-endian,
+  fourth pad). The length is the **frame/phase count**, not bytes.
+- `0x10C0+`: waveform data blocks, **256 bytes per frame** (16×16 transition
+  LUT). For temp zone 7: A2 = slot 6, 10 frames (~143–145 ms); P2SW = slot 13,
+  10 frames (~143 ms); DU = slot 1, 18 frames (~237 ms); GC16 = slot 2,
+  34 frames (~426 ms); INIT = slot 0, 83 frames (~1 s).
+- The 16-slot association table in kernel rodata maps modes to slots; modes
+  14–17 are unmapped (`-EBADF`), and some unmapped/unloaded modes fall back to
+  slot 0 (~1 s).
+
+Safe validation steps performed (original waveform was restored after each
+test; no on-disk `/mnt/wfm` blob was modified):
+
+1. Reloaded the unchanged `400_B158...bin.gz` copy from `/mnt/us` via
+   `echo "reload <path>" > /proc/hwtcon/cmd`; kernel logged
+   `reload waveform file ... done`; A2/P2SW timings unchanged.
+2. Built-in waveform ID sweep (changed 300×300 update, one rep, temp zone 7):
+   INIT 0 ~1001 ms; DU 1 ~239 ms; GC16 2 ~428 ms; GL16 3 ~331 ms;
+   GLR16 4 ~334 ms; GLD16 5 ~1009 ms; **A2 6 ~145 ms**; DU4 7 ~1004 ms;
+   GCK16 8 ~1002 ms; GLKW16 9 ~1004 ms; GC16_PARTIAL 10 ~427 ms;
+   GCK16_PARTIAL 11 ~1003 ms; DUNM 12 ~1002 ms; **P2SW 13 ~144 ms**;
+   GCC16/GLRC16/GCCK16/GLRCK16 14–17 `r=-9` (unmapped/rejected);
+   AUTO 257 ~237 ms. A2 and P2SW are the fastest built-in modes; none faster.
+3. **P2SW custom frame count 10→9 (temp zone 7 only):** reloaded a modified
+   gzip copy; P2SW duration dropped **143.95 → 132.43 ms** (~8% faster);
+   A2/GC16/AUTO unchanged. Reloaded original afterwards.
+4. **A2 custom frame count 10→9 (temp zone 7 only):** reloaded a modified
+   copy; A2 duration dropped **143.79 → 131.34 ms** (~9% faster, ~7.6 Hz
+   theoretical); final GC16 ~425 ms; reloaded original afterwards and verified
+   `human_version` and A2 back to ~143 ms. This is a real break below the
+   ~143 ms A2 floor by truncating one waveform frame.
+
+Safety caveats for custom waveform frames: reducing frame count truncates the
+last drive phases and can leave incomplete pigment migration, ghosting, DC
+imbalance or retention. Only one frame was removed, only in temp zone 7, and
+only for short probe bursts; the modified waveform is **not active** in normal
+use. Visual inspection after the A2 10→9 test has not yet been reported; further
+reduction (e.g. 8 frames), stress/recovery, and applying across all temp zones
+should wait for that check.
 
 ## Video benchmark results
 
@@ -296,10 +346,13 @@ for all ≥100k px.
   IGL's wait thread serializes them; a custom updater would be needed for that
   specific UI/compositor case. It does not raise single-rect full-frame rate.
   IGL itself has no poll/env tunable and is event-driven.
-- **Custom waveform LUT / shortened drive phases:** not attempted. Read-only
-  audit found no runtime phase/timing knob; would require panel/LUT
-  reverse-engineering and risks DC imbalance, retention or driver hangs. The
-  active `400_B158...` waveform blob was not accessed/modified.
+- **Custom waveform LUT / shortened drive phases:** validated for one frame
+  (A2 10→9 frames gives 131 ms; P2SW 10→9 gives 132 ms) via a reloaded gzip
+  copy; not active in production. The active on-disk `/mnt/wfm` blob was never
+  modified and original reload was verified. Truncating frames risks
+  incomplete pigment migration, ghosting, DC imbalance and retention; only
+  temp zone 7 was tested, and visual verification after the A2 10→9 test is
+  still pending.
 - **Temporal blending / perceptual smoothing:** not implemented or visually
   evaluated; needs a human viewing test and risks extra ghosting.
 - **Background timer cleanup:** not implemented; cleanup runs on the next
@@ -326,3 +379,7 @@ for all ≥100k px.
 - Test media lives at `/mnt/us/videos/`:
   `BadApple_full_960x720_60fps_H264_AAC.mp4`,
   `BadApple_full_616x462_30fps_VP8_Vorbis.webm`, and `player.html`.
+- Custom waveform experiments are paused after the single-frame A2 10→9 test
+  (~131 ms). Next only if visual check is clean: try 8 frames with short burst
+  + GC16 recovery; only after that consider applying to all temp zones and
+  integrating with `eink_tune` (with easy rollback to the original blob).
