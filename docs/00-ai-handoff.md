@@ -1,0 +1,151 @@
+# 00 — AI / contributor handoff (start here)
+
+This repo is meant to be handed to a person or an AI as a **stepping-off point**:
+it records every non-obvious device change, exact offset, verified behavior and
+dead end on a jailbroken Kindle PW5 so nobody has to rediscover them. It does
+not contain Amazon firmware, the jailbreak, credentials or books.
+
+## Device facts
+
+| Fact | Value |
+|---|---|
+| Model | Kindle Paperwhite 5 (`malbec` / `juno`) |
+| Firmware | `5.17.1.0.3` (`Kindle 5.17.1.0.3`) |
+| Kernel | `4.9.77-lab126` armv7l |
+| Access | Jailbroken root SSH on **TCP 3344** via KOReader's bundled `dropbear` (root password set on device, not in repo) |
+| Network example | `<kindle-ip>:3344` — DHCP; the IP can change (older docs/examples used `<kindle-ip>`) |
+| KOReader | `v2026.07.1` at `/mnt/us/koreader` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09` on 2026-12-26 per `version.log`; `2-kindle-*` patches preserved) |
+| Rootfs | Read-only by default; run `mntroot rw` before editing `/etc`, `/usr`, `/var/local`; `sync` before reboot |
+| Storage | `/dev/root` ext3 ~97% full (~16 MB free), `/var/local` ~95% full (~47 MB free), `/mnt/us` `fuse.fsp` ~25 GB free |
+| `device/` tree | Exact copies of edited files; `device/etc/upstart/koreader.conf` → `/etc/upstart/koreader.conf`; `settings.reader.lua` has `device_id` redacted |
+
+The device is intentionally **framework-less**: no Amazon home/X at boot, early
+KOReader, on-demand X only for KinAMP/Chromium, Bluetooth daemons stay alive.
+Several patches exist specifically because the Amazon framework and its LIPC
+sources are stopped — do not remove them without understanding those effects.
+
+## Implemented and verified (as of 2026-12-27)
+
+| Area | What is on the device | Where documented |
+|---|---|---|
+| Fast boot / splash | `/etc/upstart/splash` stubs suppress the boot splash bar only; `x.conf` is `start on manual_x`; jobman disabled; motd empty | `docs/01`, `device/etc/upstart/*` |
+| Early hook / RAM saver / SSH | `/etc/upstart/koreader.conf`: 512 MiB zram swap, iptables 3344, dropbear keep-alive loop, framework/bloat stop loop (keeps Bluetooth daemons), runs `koreader.sh` | `docs/01`, `docs/11` |
+| KOReader UX | History = Home, Kindle-like Quick settings, sysfs frontlight, Exit → Power off (FBInk clear) / Reboot patches; `auto_suspend_timeout_seconds = 600`, `screensaver_type = "readingprogress"` | `docs/02`, `docs/03`, `device/mnt/us/koreader/patches/` |
+| Sleep / auto-suspend | `/usr/bin/powerd` patched at `0x14888` (`mov r0,#1; bx lr`) to skip the `pbisplash` framework check. Manual Exit → Sleep and auto-suspend both work; short power press wakes with frontlight/Wi-Fi/BT intact | `docs/10` |
+| Memory / swap | `/dev/zram0` 512 MiB compressed RAM swap (`lzo`), swappiness 60, no disk swap; created by the early hook before KOReader | `docs/11` |
+| On-demand X / KinAMP | `kinamp.sh` wrapper starts X via `/sbin/start x`, stops it on exit; KinAMP BT button patched to open `bt_menu.sh` picker; BT stack untouched by RAM saver | `docs/04`, `docs/05` |
+| Bluetooth stereo | `audiomgrd` `0x5edc` (`mov r2,#2`), `libbluetooth.so` `0xdbfe8` (`num_channel=2`); stock SBC negotiation kept; verified L/R test tones | `docs/06`, `tools/patch_binaries.py` |
+| Navidrome | Streaming browser in `kinamp.koplugin` + `navidrome/`; config `/mnt/us/KinAMP/.navidrome.conf` is **not** in repo | `docs/09` |
+| Chromium 112 browser | Ubuntu 18.04 armhf chroot at `/var/local/browser112`; launcher `/mnt/us/browser112/`; KOReader plugin Tools → Web browser; 8-bit Y8 Xorg with Skia `kGray_8`; bottom matchbox keyboard; return to KOReader | `browser112/README.md`, `browser112/chromium-112-kindle-y8.patch` |
+
+## Binary patches at a glance
+
+All stock/patched MD5s are checked by `tools/patch_binaries.py`:
+
+| Path | Stock MD5 | Patched MD5 | Offset / change |
+|---|---|---|---|
+| `/usr/bin/powerd` | `9d18603a3fd714f4143741e1fdcb522a` | `f9dbdfc482afc5acc9541ed1ec05b2da` | `0x14888`: `90119fe50dc0a0e1` → `0100a0e31eff2fe1` (`mov r0,#1; bx lr`) |
+| `/usr/bin/audiomgrd` | `749d1f61e6ec7359b756b9eac5b4740c` | `3255f775a1c65a9b1f9e151a81d1a3b0` | `0x5edc`: `mov r2,#1` → `mov r2,#2` (2-channel) |
+| `/usr/lib/libbluetooth.so` | `5607a4b1e0bb44ce22f0bfa17a6d17db` | `54bc2242507b184920c31b714af77e74` | `0xdbfe8`: `0130a0e3` → `0230a0e3` (`num_channel=1` → `2`) |
+| `/mnt/us/KinAMP/KinAMP` | `9b5a05bf72a038882a7dfb7cf9fb07bd` | `f4b815242d3765537d020550dd70ffcb` | `0x86a0`: 74-byte Thumb routine → `system("sh .../bt_menu.sh >/dev/null 2>&1 &")` |
+| `/var/local/browser112/usr/lib/chromium-browser/chromium-browser` | (backup `/mnt/us/backups/chromium-browser.112.orig`) | current Y8-patched binary | `0x3ff3c32`: `00 20` → `0c 20` (`movs r0,#0` → `movs r0,#12` = `kGray_8`) |
+
+Stock backups on device: `/mnt/us/backups/powerd.orig`,
+`/mnt/us/backups/chromium-browser.112.orig`; Bluetooth backups
+`/mnt/us/audiomgrd.orig`, `/mnt/us/libbluetooth.so.orig`,
+`/mnt/us/KinAMP/KinAMP.bak-bt`, and `/var/local/koreader-ux-backup/`.
+
+## Hard-won gotchas (read before changing anything)
+
+1. **`powerd`'s `pbisplash` check is why Exit → Sleep used to no-op.** It
+   queries `com.lab126.kaf frameworkStarted` and `com.lab126.blanket load`.
+   With the framework stopped both LIPC sources are missing, so powerd treats
+   the boot splash as still on forever and ignores `powerButton`. The
+   `bootSplashCleanup` event does **not** fix this. The binary patch at
+   `0x14888` is required.
+2. **Raw RTC alarm writes are overwritten.** Writing
+   `/sys/class/rtc/rtc0/wakealarm` directly does not survive suspend; `powerd`
+   reprograms the RTC in `handle_suspend` from its own wake policy. Use
+   KOReader's WakeupMgr (autoshutdown) or the `com.lab126.powerd rtcWakeup`
+   LIPC property. Power-button wake is verified.
+3. **Framework stopped side effects.** Frontlight LIPC no longer reaches the
+   LED → `2-kindle-frontlight-sysfs.lua` writes `/sys/class/backlight/fp9966-bl{0,1}`.
+   Don't re-enable the Amazon framework on top of these mods without testing.
+4. **Keep Bluetooth daemons out of the RAM saver list.** `btmanagerd`,
+   `acsbtfd`, `wmt_service` and `audiomgrd` must stay running. If restarting
+   them: stop `acsbtfd`, `btmanagerd`, `audiomgrd`; start `btmanagerd`,
+   `acsbtfd`, `audiomgrd`.
+5. **Don't race a KOReader restart.** After `killall reader.lua`, wait until
+   `initctl status koreader` says `stop/waiting` before `/sbin/start koreader`
+   (or just reboot). Starting while the old upstart task is still stopping once
+   caused an unexpected reboot during testing.
+6. **BusyBox/shell quirks.** No `ps -o`; use `pidof` or `/proc/*`. No `sleep
+   0.5`; use `usleep 500000`. Do not run `eips --help` (it can hang).
+7. **No disk swap.** `/mnt/us` is `fuse.fsp` and cannot host a swap file;
+   `/dev/root` and `/var/local` have very little free space. zram is the swap
+   (see `docs/11`). Do not `swapoff` with Chromium running under memory pressure.
+8. **Xorg RGB565 is not usable for Chromium on this panel.** The mtk driver/fb
+   stride duplicates horizontally; use the stock 8-bit `StaticGray`/Y8 Xorg and
+   the Skia `kGray_8` patch. Do not build/launch with a 16-bit visual.
+9. **Secrets never go in the repo.** No root password, SSH keys, Wi-Fi config,
+   `/mnt/us/KinAMP/.navidrome.conf` or server credentials.
+10. **Backup first.** Rootfs changes need `mntroot rw`; copy originals to
+    `/mnt/us/backups/` or `/var/local/koreader-ux-backup/` and `sync`.
+
+## Chromium 112 source-build notes (in progress / not yet installed)
+
+The working browser today is the binary-patched Ubuntu 18.04 armhf Chromium 112
+to confirm the approach. The clean armv7 source build (`112.0.5615.49`) was still
+running on the build host when this was written (≈13.6k / 19.3k ninja edges, no
+failures, detached build with an automated failure watcher). Key build settings
+used:
+
+- armv7 hard-float, `-mfpu=neon-vfpv4 -mthumb -mtune=cortex-a53`, clang-16/lld
+- bionic glibc 2.27 sysroot, `host_cpu="arm"`
+- `dcheck_always_on=false`, `enable_expensive_dchecks=false`
+- `use_dawn=false`, `enable_swiftshader=false`, `enable_vulkan=false`,
+  `enable_remoting=false`, `use_qt=false`, `rtc_use_pipewire=false`
+- no LTO, symbol level 0
+- source patch: `browser112/chromium-112-kindle-y8.patch`
+
+When it links, install/copy the built `chrome`/resources into the chroot and
+validate on stock Y8 Xorg the same way as the current binary.
+
+## Quick verification from SSH
+
+```sh
+IP=<kindle-ip>   # adjust for DHCP
+ssh -p 3344 root@$IP '
+  date; cat /proc/uptime
+  echo reader=$(pidof reader.lua)
+  echo bpp=$(cat /sys/class/graphics/fb0/bits_per_pixel)
+  powerd_test -s | head -8
+  cat /proc/swaps; free -m
+  md5sum /usr/bin/powerd /usr/bin/audiomgrd /usr/lib/libbluetooth.so /mnt/us/KinAMP/KinAMP
+  grep -nE "auto_suspend|autoshutdown" /mnt/us/koreader/settings.reader.lua
+  pidof btmanagerd acsbtfd wmt_service audiomgrd
+'
+```
+
+Expected: `reader.lua` running; `bpp=8`; `powerd_test` state `Active` (or
+`Screen Saver`/suspended when idle); `/dev/zram0` 524284 kB swap; patched MD5s
+matching the table above; settings `auto_suspend_timeout_seconds = 600`,
+`autoshutdown_timeout_seconds = 259200`; all four Bluetooth daemons present.
+
+## Documentation map
+
+- `docs/00-ai-handoff.md` — this file
+- `docs/01-fast-boot-and-ssh.md` — boot chain, early hook, zram hook, SSH/motd
+- `docs/02-koreader-ux.md` — Home/History, Quick settings, settings/gestures
+- `docs/03-frontlight-poweroff.md` — sysfs frontlight, Exit poweroff/reboot
+- `docs/04-on-demand-x-and-kinamp.md` — manual X, kinamp.sh wrapper, KinAMP patch
+- `docs/05-bluetooth-picker.md` — GTK picker details
+- `docs/06-bluetooth-stereo.md` — stereo root cause, offsets, test tones
+- `docs/07-verification-and-recovery.md` — checklist, backups, rollback
+- `docs/08-investigation-log.md` — dead ends and lessons
+- `docs/09-navidrome.md` — Navidrome streaming in KinAMP
+- `docs/10-sleep-and-powerd.md` — powerd pbisplash fix + suspend/resume
+- `docs/11-memory-and-swap.md` — zram swap, resizing, Chromium memory flags
+- `README.md` — summary table, repo map, patch recipes
+- `browser112/README.md` — Chromium 112 Y8 browser details
+- `tools/patch_binaries.py` — reproducible offline binary patcher with MD5 checks

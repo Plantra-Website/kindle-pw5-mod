@@ -72,6 +72,8 @@ back and drop the `start on` line.
 start on mounted_userstore and started powerd and loaded_touch and display_ready
 task
 script
+    # Enlarge compressed RAM swap for Chromium 112
+    swapoff /dev/zram0 2>/dev/null; echo 1 > /sys/block/zram0/reset 2>/dev/null; echo 536870912 > /sys/block/zram0/disksize 2>/dev/null; mkswap /dev/zram0 >/dev/null 2>&1; swapon /dev/zram0 2>/dev/null
     iptables -C INPUT -p tcp --dport 3344 -m conntrack --ctstate NEW,ESTABLISHED -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p tcp --dport 3344 -m conntrack --ctstate NEW,ESTABLISHED -j ACCEPT 2>/dev/null
     nohup /bin/sh -c 'while true; do cd /mnt/us/koreader 2>/dev/null && ./dropbear -E -R -p 3344 -n >>/tmp/sshd-koreader.err 2>&1; sleep 5; done' >/dev/null 2>&1 &
     nohup setsid /bin/sh -c '
@@ -93,6 +95,9 @@ Key points:
 
 - Starts very early (`mounted_userstore`, `powerd`, `loaded_touch`, `display_ready`)
   — before the Amazon home/X.
+- First line resets `/dev/zram0` and enables **512 MiB compressed RAM swap**
+  (`disksize=536870912`) before KOReader/Chromium start. There is no disk swap;
+  see `11-memory-and-swap.md` for verification, resizing, and tradeoffs.
 - `iptables` INPUT rule opens TCP 3344 (needed if the stock firewall is active).
 - Dropbear: KOReader's bundled `/mnt/us/koreader/dropbear` run from its
   directory with `-E -R -p 3344 -n`; `-R` generates host keys as needed.
@@ -160,7 +165,10 @@ Measured on this unit after reboot:
 
 - `reader.lua` is running around **20–21 s** after boot.
 - `Xorg`/`awesome`/`blanket` are **not** running.
-- `MemAvailable` ≈ **223 MB** (with framework/bloat stopped, Bluetooth kept).
+- `MemAvailable` ≈ **223 MB** in the original idle snapshot (later measurements
+  with KOReader idle show ~350–370 MB; depends on caches/apps).
+- Swap: `/dev/zram0` active, 512 MiB (`/proc/swaps` shows `524284` kB), `lzo`,
+  `vm.swappiness=60`, 0 kB used at idle; see `11-memory-and-swap.md`.
 - `ssh -p 3344 root@<ip>` works early; output is clean (no motd banner).
 
 ## Gotchas

@@ -8,7 +8,7 @@ Status reflects what was tested during the original work; items marked
 ### SSH / boot
 
 - [x] Root SSH on port 3344 works early after boot:
-  `ssh -p 3344 root@<kindle-ip>`.
+  `ssh -p 3344 root@<kindle-ip>` (DHCP example; the IP may change).
 - [x] Login output is clean (no NOTICE/ERROR banner; `wc -c /etc/motd` == 0).
 - [x] After reboot: `reader.lua` running at ~20–21 s uptime, no `Xorg`/`awesome`,
       `MemAvailable` ≈ 223 MB.
@@ -77,7 +77,8 @@ Rootfs (`mntroot rw` needed):
 - `/etc/profile` — TERM/TERMINFO tweak (optional)
 - `/var/local/system/motd` (via `/etc/motd` symlink) — emptied
 - `/usr/bin/audiomgrd` — `0x5edc` 2-channel patch
-- `/usr/lib/libbluetooth.so` — `0xde770`, `0xdbfe8` patches
+- `/usr/lib/libbluetooth.so` — `0xdbfe8` patch (`num_channel=1` → `2`; the
+  optional `0xde770` SBC-mode force was reverted to keep stock negotiation)
 - `/usr/bin/powerd` — `0x14888` splash/framework-ready check always returns 1
   (`mov r0,#1; bx lr`), so Exit → Sleep / auto-suspend work without the Amazon
   framework

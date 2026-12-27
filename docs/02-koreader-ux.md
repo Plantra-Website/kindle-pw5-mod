@@ -1,9 +1,10 @@
 # 02 — KOReader UX: Kindle-like Home, Quick settings, settings/gestures
 
-KOReader version: `v2024.11-227-g9f61c230a_2025-03-09`, installed at
-`/mnt/us/koreader`. User patches live in `/mnt/us/koreader/patches/` (copies in
-`device/mnt/us/koreader/patches/`). Remove or rename a `.lua` file there to
-disable it.
+KOReader version: `v2026.07.1` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09`
+on 2026-12-26 per `/mnt/us/koreader/version.log`; the `2-kindle-*` patches were
+kept), installed at `/mnt/us/koreader`. User patches live in
+`/mnt/us/koreader/patches/` (copies in `device/mnt/us/koreader/patches/`).
+Remove or rename a `.lua` file there to disable it.
 
 The frontlight, poweroff and sleep patches are described in
 `03-frontlight-poweroff.md` and `10-sleep-and-powerd.md`.

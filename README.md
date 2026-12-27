@@ -8,6 +8,11 @@ The device is already jailbroken and has KOReader installed at `/mnt/us/koreader
 This repo documents the edits made on top of that base; it does not include the
 jailbreak, Amazon firmware, credentials or the user's book library.
 
+**If you are an AI or a new contributor, start with
+[`docs/00-ai-handoff.md`](docs/00-ai-handoff.md)** — it is the explicit state
+snapshot, exact patch offsets, verified behavior and gotchas list designed to
+keep you from re-discovering everything from scratch.
+
 ## Target device
 
 | | |
@@ -15,9 +20,10 @@ jailbreak, Amazon firmware, credentials or the user's book library.
 | Model | Kindle Paperwhite 5 (`malbec`, `juno`), FW **5.17.1.0.3** |
 | Kernel | `4.9.77-lab126 #1 SMP PREEMPT armv7l` |
 | Build | `007-juno_17010003_malbec_bellatrix-435190` |
-| KOReader | `v2024.11-227-g9f61c230a_2025-03-09` at `/mnt/us/koreader` |
+| KOReader | `v2026.07.1` at `/mnt/us/koreader` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09` on 2026-12-26; `2-kindle-*` patches kept) |
 | Root | `root:x:0:0:root:/mnt/us/root:/bin/sh` (SSH via KOReader's bundled `dropbear`) |
-| Example IP | `<kindle-ip>` (Wi-Fi; may be flaky for 20–60 s while X/KinAMP runs) |
+| Example IP | `<kindle-ip>:3344` (DHCP; may change — older notes used `.47`; Wi-Fi can be flaky for 20–60 s while X/KinAMP runs) |
+| Swap | `/dev/zram0` 512 MiB compressed RAM swap (`lzo`, `vm.swappiness=60`), no disk swap — see `docs/11-memory-and-swap.md` |
 
 Rootfs is read-only by default. Run `mntroot rw` before touching `/etc` or `/usr`
 and keep backups on `/mnt/us` or `/var/local`.
@@ -26,9 +32,10 @@ and keep backups on `/mnt/us` or `/var/local`.
 
 | Area | Files / offsets | Effect |
 |---|---|---|
-| Fast boot / splash | `/etc/upstart/splash` (stubs), `koreader.conf`, `koreader.sh` (skip pillow disable LIPC wait), `x.conf` (`start on manual_x`) | Boot straight into KOReader in ~20–21 s, no X, ~223 MB free |
+| Fast boot / splash | `/etc/upstart/splash` (stubs), `koreader.conf`, `koreader.sh` (skip pillow disable LIPC wait), `x.conf` (`start on manual_x`) | Boot straight into KOReader in ~20–21 s, no X, ~223–370 MB `MemAvailable` depending on state |
 | Boot chain | `jobman_recovery.conf.disabled`, `system_setup_after_shpm.conf` (`start on started system_setup`) | Remove third-party jobman recovery delay and keep Amazon setup chain running |
 | SSH | `koreader.conf` (dropbear on `:3344`, iptables), `/etc/motd` emptied | Early root SSH, no login NOTICE/ERROR popup |
+| Memory / swap | `koreader.conf`: early `/dev/zram0` reset + `disksize=536870912` + `mkswap`/`swapon`; `browser112/chrome112.sh` memory flags | 512 MiB compressed RAM swap (`lzo`, swappiness 60) ready before KOReader/Chromium; no disk swap (`/mnt/us` is FUSE/FAT-like); see `docs/11-memory-and-swap.md` |
 | KOReader UX | `patches/2-kindle-{home,quick-settings,frontlight-sysfs,exit-reboot}.lua`, `settings.reader.lua`, `settings/gestures.lua` | Kindle-like Home, Quick settings shade, sysfs frontlight, poweroff screen blank, tuned e-ink settings |
 | KinAMP launch | `/mnt/us/documents/kinamp.sh` wrapper, `x.conf` manual start | X runs only while KinAMP is open; closing KinAMP stops X and restarts KOReader |
 | KinAMP Bluetooth picker | `KinAMP` binary patch at `0x86a0`; `bt_menu.lua`, `bt_menu.sh` | Bluetooth button opens GTK device picker instead of hanging on stopped `com.lab126.pillow` |
@@ -42,7 +49,8 @@ and keep backups on `/mnt/us` or `/var/local`.
 
 ```
 README.md                              this file
-docs/01-fast-boot-and-ssh.md           splash, upstart chain, early KOReader, SSH/motd, profile
+docs/00-ai-handoff.md                  START HERE for AI/humans: state snapshot, offsets, verified behavior, gotchas
+docs/01-fast-boot-and-ssh.md           splash, upstart chain, early KOReader/zram hook, SSH/motd, profile
 docs/02-koreader-ux.md                 Home/History, Quick settings, settings/gestures
 docs/03-frontlight-poweroff.md         sysfs frontlight patch + Exit poweroff/reboot clear
 docs/04-on-demand-x-and-kinamp.md      manual_x, kinamp.sh wrapper, KinAMP binary patch
@@ -52,6 +60,7 @@ docs/07-verification-and-recovery.md   checks, backup list, restore commands
 docs/08-investigation-log.md           dead ends / lessons learned
 docs/09-navidrome.md                   Navidrome/Subsonic streaming browser in the KinAMP plugin
 docs/10-sleep-and-powerd.md            powerd pbisplash fix, suspend/resume verification, auto-suspend/RTC notes
+docs/11-memory-and-swap.md             zram 512 MiB swap, inspection, resizing, Chromium memory flags, no-disk-swap notes
 docs/legacy_boot_timeline_sample.txt   one old boot trace kept for reference
 
 browser112/                            Chromium 112 armhf Y8 browser launcher, KOReader plugin, source patch
@@ -117,7 +126,9 @@ Thumb call sequence are easier to get right that way.
 ## Result / verification snapshot
 
 - **Boot**: `reader.lua` running ~20–21 s after boot, `Xorg` not running, ~223 MB
-  `MemAvailable`.
+  `MemAvailable` in the original idle snapshot (~350–370 MB observed later).
+- **Swap**: `/proc/swaps` shows `/dev/zram0` 512 MiB (`524284` kB), `lzo`,
+  swappiness 60, 0 used at idle; no disk swap (`/mnt/us` is `fuse.fsp`).
 - **SSH**: `ssh -p 3344 root@<kindle-ip>` works early, no banner noise.
 - **KOReader**: Home = History cover grid ("Home / Recently read"), top-right
   corner tap opens Quick settings, sysfs frontlight slider persists to
