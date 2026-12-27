@@ -19,13 +19,19 @@ When `settings.reader.lua` has `start_with = "history"`:
   `FileManagerHistory:getBookListTitle`).
 - Opening/closing a book returns to Home (History) instead of the folder browser
   (`ReaderUI:showFileManager` → `history:onShowHist()`).
-- The house/home action in the file browser opens Home (`FileManager:goHome`),
-  so tapping the house icon shows the cover grid; from there `X`/back can reach
-  folders.
-- Non-book files are filtered out of the Home/History grid via
-  `FileManagerHistory:isItemMatch`: `sh bak log png jpg jpeg gif html htm css js
-  json lua conf` are hidden (`.txt` is still allowed). Before this, opening
-  `kinamp.sh` could leave it in the grid.
+- The house/home button in the file browser opens Home: overrides both
+  `FileManager:goHome` and (for KOReader 2026.07+) `FileManager:onHome`;
+  KOReader 2026.07's house button calls `onHome()` → `file_chooser:goHome()`,
+  which otherwise bypasses `goHome()` and drops you in the home folder. From
+  the History/Home screen, `X`/back shows the folder browser.
+- Missing/deleted history entries are hidden from Home: `isItemMatch` skips
+  entries whose file no longer exists (so stale entries can't keep showing a
+  cached CoverBrowser thumbnail) and filters non-book extensions: `sh bak log
+  png jpg jpeg gif html htm css js json lua conf tar gz tgz zip xz bz2 zst 7z
+  rar` (`.txt` is still allowed). Before this, opening `kinamp.sh` could leave
+  it in the grid, and a moved `.tar` backup left a deleted entry with its old
+  cached cover (which happened to be the KinAMP mark from inside the KOReader
+  backup archive).
 
 ### `2-kindle-quick-settings.lua` — Kindle-style Quick settings shade
 

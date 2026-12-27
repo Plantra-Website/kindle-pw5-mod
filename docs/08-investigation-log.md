@@ -132,6 +132,22 @@ looks the way it does.
   for `initctl status koreader` to show `stop/waiting` (or reboot) instead. A
   racing restart during testing caused an unexpected reboot.
 
+## Home/History stale entry + KinAMP logo
+
+- History/Home showed `/mnt/us/koreader-backup-v2024.11.tar` even though the
+  file had been moved to `/mnt/us/backups/`. The entry was still in
+  `/mnt/us/koreader/history.lua`; KOReader's CoverBrowser had cached a 380x380
+  cover for it in `settings/bookinfo_cache.sqlite3` from when the tar existed
+  (apparently an image from the KOReader backup archive, the KinAMP mark). Its
+  mosaic code still paints a cached cover for `file_deleted` entries, so the
+  logo stuck around.
+- Fix: removed the stale `.tar`/`kinamp.sh` entries from `history.lua` (keeping
+  a backup at `/mnt/us/backups/history.lua.pre-clean-20261227`), and extended
+  `2-kindle-home.lua` to hide missing files plus archive extensions and to
+  override `FileManager:onHome` so the 2026.07 house button reopens History.
+- The earlier `FileManager:goHome` override alone was a no-op on KOReader
+  2026.07.1 because `FileManager:onHome` calls `file_chooser:goHome()` directly.
+
 ## Lessons
 
 - Verify binary md5s before and after every patch; keep stock copies in two
