@@ -14,30 +14,80 @@ device (`/dev/zram0`)** in the early boot hook.
 | Swap priority | `-1` (kernel default) |
 | zram compression | `lzo` (`/sys/block/zram0/comp_algorithm` shows `[lzo] deflate`) |
 | `vm.swappiness` | `60` (kernel default; not changed by this mod) |
-| Disk swap | none |
+| Disk swap | none by default (optional VFAT file on `/mnt/base-us` works on this kernel — see below) |
 
-Why not a file on `/mnt/us` or `/mnt/base-us`?
-- `/proc/mounts` on the device shows the layers directly:
-  `/dev/loop/0 /mnt/base-us vfat rw,noexec,...` and
-  `fsp /mnt/us fuse.fsp ...` (`fsp` takes `/mnt/base-us` as its source).
-  `/mnt/base-us` is therefore still a FAT/VFAT user partition, not a
-  swap-capable Linux filesystem. Linux cannot `swapon` a swap file on VFAT/FAT
-  (no sparse-file/swapfile activation support; `swapon` returns `EINVAL`), so
-  bypassing FUSE by writing directly into `/mnt/base-us` does not fix it.
-  `stat -f /mnt/base-us` also reports `Type: msdos`.
-- Writing directly to `/mnt/base-us` also bypasses `fsp`, which is best avoided
-  for normal files because it can break coherency/permissions expectations.
-- A loop device backed by a file on `/mnt/base-us` (`losetup` + `mkswap` +
-  `swapon /dev/loopN`) is theoretically possible, but a terrible swap target:
-  every swapped page hits eMMC/flash through VFAT and the loop layer (slow,
-  high CPU/write amplification, flash wear), and swap-on-loop under memory
-  pressure risks deadlocks. Do not use the 25 GB user partition as pseudo-swap;
-  keep it for books/files.
+## Disk swap: `/mnt/us` vs `/mnt/base-us` (verified)
+
+`/proc/mounts` on the device shows the layers directly:
+
+```
+/dev/loop/0  /mnt/base-us  vfat  rw,noexec,noatime,nodiratime,...
+fsp          /mnt/us       fuse.fsp  rw,nosuid,nodev,noatime,...
+```
+
+`stat -f /mnt/base-us` reports `Type: msdos` (VFAT). Despite VFAT normally
+being considered non-swap-capable, **this PW5 kernel (`4.9.77-lab126`) accepts
+a swap file placed directly on `/mnt/base-us`**. Verified live with a 16 MiB
+test file (since removed):
+
+- `swapon /mnt/us/swapfile` (through `fsp`/FUSE) → **fails**: `Invalid argument`
+  (`swapoff` not applied; FUSE has no swapfile mapping support).
+- `dd if=/dev/zero of=/mnt/base-us/swapfile bs=1M count=16` → `mkswap` rc=0 →
+  `swapon /mnt/base-us/swapfile` → **rc=0**; `/proc/swaps` listed it as
+  `Type: file`, `Priority: -2` (below zram's `-1`, so zram is used first).
+- Loop fallback also works if direct `swapon` ever fails on another kernel:
+  `losetup /dev/loop/12 <file>` + `mkswap /dev/loop/12` +
+  `swapon /dev/loop/12` → rc=0 in testing (pick any free loop device under
+  `/dev/loop/`). Clean up with `swapoff` and `losetup -d`.
+
+Why it is **not enabled by default**:
+
+- **Flash wear and speed:** every swapped page goes through eMMC + the
+  `/dev/loop/0` + VFAT layers. It is far slower than zram and causes extra
+  flash writes/battery use under memory pressure. Use only as an emergency
+  overflow after zram, not as the primary swap.
+- **FAT32 limits:** no sparse files/`fallocate`; create with `dd` and keep the
+  file well under FAT32's 4 GiB single-file limit (512 MiB–1 GiB is sane).
+- **Direct path only:** manage the file via `/mnt/base-us`; `/mnt/us` is the
+  FUSE view and cannot be used for `swapon`. Direct writes bypass `fsp`'s
+  permission layer, and the swap file will be visible in the user store.
+- **VFAT permissions:** `chmod 600` is not really enforced on VFAT; this is a
+  single-user root device, but be aware swap may contain memory contents.
 - `/dev/root` (ext3) has only ~16 MB free and `/var/local` ~47 MB free on this
-  unit (97% / 95% full). A rootfs swap file would consume flash, risk wearing
-  the eMMC, and still be far smaller than zram. Repartitioning eMMC for a real
-  swap partition would destroy/resize the user partition and is not worth it.
-  zram is the only practical swap on this device.
+  unit (97% / 95% full); a rootfs swap file is not worth it. Repartitioning
+  eMMC for a dedicated swap partition would destroy/resize the user partition
+  and is not recommended.
+
+### Optional `/mnt/base-us` swap file recipe
+
+Only if zram (512 MiB, or raised to 1 GiB) still isn't enough; do it at idle:
+
+```sh
+# Create 1 GiB file directly on the VFAT mount (NOT /mnt/us)
+dd if=/dev/zero of=/mnt/base-us/swapfile bs=1M count=1024
+sync
+mkswap /mnt/base-us/swapfile
+swapon /mnt/base-us/swapfile       # default priority -2, below zram -1
+cat /proc/swaps
+```
+
+Persist at boot by adding after the zram line in
+`/etc/upstart/koreader.conf` (only if the file exists):
+
+```sh
+[ -f /mnt/base-us/swapfile ] && swapon /mnt/base-us/swapfile 2>/dev/null
+```
+
+Remove / disable:
+
+```sh
+swapoff /mnt/base-us/swapfile
+rm -f /mnt/base-us/swapfile
+sync
+```
+
+Never `swapoff` a disk swap file with Chromium running under memory pressure;
+the kernel must fault all its pages back into RAM first.
 
 zram is **compressed swap stored in RAM**, not a reservation: a 512 MiB
 `disksize` means the kernel can expose up to 512 MiB of uncompressed swap
@@ -156,5 +206,5 @@ Warnings:
 
 If Chromium gets killed or freezes while loading heavy pages: check
 `free -m`, `/proc/swaps`, `dmesg`/`/var/log/messages` for OOM, then consider
-increasing zram to 1 GiB and/or reducing open tabs. There is no disk-backed
-swap recommendation for this device.
+increasing zram to 1 GiB, reducing open tabs, and only as a last resort adding
+the optional `/mnt/base-us` disk swap file above.

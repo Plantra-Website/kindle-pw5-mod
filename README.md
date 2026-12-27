@@ -27,7 +27,7 @@ Chromium BSD-3-Clause, Amazon firmware exclusions) are documented in
 | KOReader | `v2026.07.1` at `/mnt/us/koreader` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09` on 2026-12-26; `2-kindle-*` patches kept) |
 | Root | `root:x:0:0:root:/mnt/us/root:/bin/sh` (SSH via KOReader's bundled `dropbear`) |
 | Network | Wi-Fi DHCP address (use `<kindle-ip>` in examples); SSH on default TCP port 22; Wi-Fi can be flaky for 20–60 s while X/KinAMP runs |
-| Swap | `/dev/zram0` 512 MiB compressed RAM swap (`lzo`, `vm.swappiness=60`), no disk swap — see `docs/11-memory-and-swap.md` |
+| Swap | `/dev/zram0` 512 MiB compressed RAM swap (`lzo`, `vm.swappiness=60`); no disk swap by default (optional VFAT swap file on `/mnt/base-us` works on this kernel) — see `docs/11-memory-and-swap.md` |
 
 Rootfs is read-only by default. Run `mntroot rw` before touching `/etc` or `/usr`
 and keep backups on `/mnt/us` or `/var/local`.
@@ -135,7 +135,8 @@ Thumb call sequence are easier to get right that way.
 - **Boot**: `reader.lua` running ~20–21 s after boot, `Xorg` not running, ~223 MB
   `MemAvailable` in the original idle snapshot (~350–370 MB observed later).
 - **Swap**: `/proc/swaps` shows `/dev/zram0` 512 MiB (`524284` kB), `lzo`,
-  swappiness 60, 0 used at idle; no disk swap (`/mnt/us` is `fuse.fsp`).
+  swappiness 60, 0 used at idle; no disk swap configured (but direct VFAT swap
+  file on `/mnt/base-us` is supported by this kernel — see `docs/11`).
 - **SSH**: `ssh -p 22 root@<kindle-ip>` works early, no banner noise.
 - **KOReader**: Home = History cover grid ("Home / Recently read"), top-right
   corner tap opens Quick settings, sysfs frontlight slider persists to
