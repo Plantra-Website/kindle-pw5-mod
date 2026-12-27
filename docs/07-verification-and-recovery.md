@@ -37,6 +37,11 @@ ls -l /etc/upstart/*.disabled
       (verify persistence across reboot/launch on your unit)
 - [x] Exit → Power off clears the e-ink screen with FBInk before `/sbin/poweroff`
       (verify screen is blank on your unit); Exit → Reboot works.
+- [x] Exit → Sleep / power button enters `Screen Saver` → `Ready to suspend` →
+      kernel `mem` suspend; a short power-button press wakes to KOReader with
+      frontlight, Wi-Fi and Bluetooth daemons intact (see
+      `10-sleep-and-powerd.md`). Auto-suspend is enabled (`600` s) with the
+      patched `powerd`; KOReader resets powerd's t1 timer every 4 min.
 
 ### KinAMP / X
 
@@ -73,6 +78,9 @@ Rootfs (`mntroot rw` needed):
 - `/var/local/system/motd` (via `/etc/motd` symlink) — emptied
 - `/usr/bin/audiomgrd` — `0x5edc` 2-channel patch
 - `/usr/lib/libbluetooth.so` — `0xde770`, `0xdbfe8` patches
+- `/usr/bin/powerd` — `0x14888` splash/framework-ready check always returns 1
+  (`mov r0,#1; bx lr`), so Exit → Sleep / auto-suspend work without the Amazon
+  framework
 
 User store (`/mnt/us`, always writable):
 
@@ -105,6 +113,7 @@ User store (`/mnt/us`, always writable):
 | `/var/local/system/motd` | `/var/local/koreader-ux-backup/motd.bak` (stock NOTICE banner) |
 | `/usr/bin/audiomgrd` | `/mnt/us/audiomgrd.orig`, `/var/local/koreader-ux-backup/audiomgrd.orig` |
 | `/usr/lib/libbluetooth.so` | `/mnt/us/libbluetooth.so.orig`, `/var/local/koreader-ux-backup/libbluetooth.so.orig` |
+| `/usr/bin/powerd` | `/mnt/us/backups/powerd.orig` |
 | `/mnt/us/KinAMP/KinAMP` | `/mnt/us/KinAMP/KinAMP.bak-bt` |
 | `/mnt/us/documents/kinamp.sh` | `/mnt/us/documents/kinamp.sh.bak`, `kinamp.sh.bak-ondemand` |
 | `/mnt/us/documents/kTerm.sh` | `/mnt/us/documents/kTerm.sh.bak`, `kTerm.sh.bak-ondemand` |
@@ -133,6 +142,19 @@ sleep 2
 (Re-applying the stereo patches: copy `/mnt/us/audiomgrd.stereo` and
 `/mnt/us/libbluetooth.so.stereo3` instead, or run `tools/patch_binaries.py` on
 fresh stock dumps.)
+
+### Restore stock `powerd` (sleep / power button)
+
+```sh
+mntroot rw
+cp /mnt/us/backups/powerd.orig /usr/bin/powerd
+sync
+reboot
+```
+
+(Stock `powerd` ignores the power button while the Amazon framework is stopped;
+only restore this if you want to undo the sleep fix — see
+`10-sleep-and-powerd.md`.)
 
 ### Restore KinAMP
 

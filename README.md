@@ -35,6 +35,8 @@ and keep backups on `/mnt/us` or `/var/local`.
 | Stereo audio (mixer) | `audiomgrd` at `0x5edc` (`mov r2,#1` → `mov r2,#2`) | Mixer output / UIPC stream is 2-channel stereo (48 kHz) |
 | Stereo audio (A2DP) | `libbluetooth.so` at `0xdbfe8` (`num_channel=1` → `2`) | Fixes root cause: PCM feeding told the SBC upsampler it was mono; L/R now preserved. Stock SBC negotiation is kept so both WH-CH720N (Stereo) and JBL Charge 5 (Joint Stereo) work |
 | Navidrome streaming | `kinamp.koplugin/kinamp_navidrome*.lua`, patched `kinamp_backend.lua`/`kinamp_player.lua`/`main.lua` | Browse/stream albums, playlists, random songs and search from Navidrome over HTTP(S) through KinAMP-minimal; config in `/mnt/us/KinAMP/.navidrome.conf` (not in repo) |
+| Sleep / auto-suspend | `/usr/bin/powerd` at `0x14888` (`mov r0,#1; bx lr`), `settings.reader.lua` (`auto_suspend_timeout_seconds = 600`) | powerd's boot-splash/framework-ready check no longer blocks the power button when the Amazon framework is stopped; Exit → Sleep, auto-suspend and power-button wake work |
+| Chromium 112 browser | `browser112/` launcher + KOReader plugin; `ui/base/x/x11_util.cc` Y8 source patch | Launches armhf Chromium 112 on the on-demand 8-bit Y8 X session from KOReader Tools → Web browser, with bottom matchbox keyboard and return to KOReader |
 
 ## Repo map
 
@@ -49,8 +51,10 @@ docs/06-bluetooth-stereo.md            root cause, offsets, verification, test t
 docs/07-verification-and-recovery.md   checks, backup list, restore commands
 docs/08-investigation-log.md           dead ends / lessons learned
 docs/09-navidrome.md                   Navidrome/Subsonic streaming browser in the KinAMP plugin
+docs/10-sleep-and-powerd.md            powerd pbisplash fix, suspend/resume verification, auto-suspend/RTC notes
 docs/legacy_boot_timeline_sample.txt   one old boot trace kept for reference
 
+browser112/                            Chromium 112 armhf Y8 browser launcher, KOReader plugin, source patch
 navidrome/                             custom Navidrome modules + modified KinAMP plugin files + UI mock test
 
 device/                                exact copies of edited files pulled from the Kindle
@@ -83,6 +87,7 @@ python3 tools/patch_binaries.py \
   --audiomgrd /path/to/stock/audiomgrd \
   --libbluetooth /path/to/stock/libbluetooth.so \
   --kinamp /path/to/stock/KinAMP \
+  --powerd /path/to/stock/powerd \
   --outdir out/
 ```
 
@@ -91,6 +96,7 @@ python3 tools/patch_binaries.py \
 | `/usr/bin/audiomgrd` | `749d1f61e6ec7359b756b9eac5b4740c` | `3255f775a1c65a9b1f9e151a81d1a3b0` | `0x5edc`: `0120a0e3` → `0220a0e3` (`mov r2,#1` → `mov r2,#2`) |
 | `/usr/lib/libbluetooth.so` | `5607a4b1e0bb44ce22f0bfa17a6d17db` | `54bc2242507b184920c31b714af77e74` | `0xdbfe8`: `0130a0e3` → `0230a0e3` (`num_channel=1` → `2`); stock SBC mode negotiation kept (0xde770 reverted) |
 | `/mnt/us/KinAMP/KinAMP` | `9b5a05bf72a038882a7dfb7cf9fb07bd` | `f4b815242d3765537d020550dd70ffcb` | `0x86a0`: 74-byte Thumb routine → `system("sh /mnt/us/KinAMP/bt_menu.sh >/dev/null 2>&1 &")` |
+| `/usr/bin/powerd` | `9d18603a3fd714f4143741e1fdcb522a` | `f9dbdfc482afc5acc9541ed1ec05b2da` | `0x14888`: helper → `mov r0,#1; bx lr` (`0100a0e31eff2fe1`), clears `pbisplash` gate when Amazon framework is stopped |
 
 On-device quick recipes (after `mntroot rw`, with backups made):
 
@@ -100,6 +106,9 @@ printf '\002\040\240\343' | dd of=/usr/bin/audiomgrd bs=1 seek=$((0x5edc)) conv=
 
 # libbluetooth.so (PCM num_channel=2; leave SBC mode negotiation stock)
 printf '\002\060\240\343' | dd of=/usr/lib/libbluetooth.so bs=1 seek=$((0xdbfe8)) conv=notrunc
+
+# powerd (treat boot splash as cleared without the Amazon framework)
+printf '\001\000\240\343\036\377\057\341' | dd of=/usr/bin/powerd bs=1 seek=$((0x14888)) conv=notrunc
 ```
 
 (`printf` octal escapes: `\002\060\240\343` = `02 30 a0 e3`.) For `KinAMP`, use the Python patcher — the embedded string and
@@ -119,6 +128,14 @@ Thumb call sequence are easier to get right that way.
   only in the left ear and right-only tone only in the right ear; runtime
   checks show `sampling_freq=48000, num_channel=2, bit_per_sample=16` and SBC
   `channels=2, mode=2 (Stereo)`.
+- **Sleep**: with the patched `powerd`, Exit → Sleep (or `powerButton` LIPC)
+  goes `Active` → `Screen Saver` → `Ready to suspend` → kernel `mem` suspend;
+  a short power-button press wakes to KOReader with frontlight, Wi-Fi and
+  Bluetooth daemons intact. Auto-suspend is enabled at 600 s and resets powerd's
+  t1 timer every 4 min.
+- **Browser**: KOReader Tools → Web browser launches Chromium 112 on the
+  on-demand 8-bit Y8 Xorg session with the on-screen keyboard anchored at the
+  bottom; closing Chromium stops X and returns to KOReader.
 
 ## Notes before sharing / reusing
 

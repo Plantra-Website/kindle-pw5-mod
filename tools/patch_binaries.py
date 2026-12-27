@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild the three patched Kindle PW5 (malbec, FW 5.17.1.0.3) binaries.
+"""Rebuild the patched Kindle PW5 (malbec, FW 5.17.1.0.3) binaries.
 
 This script patches *stock* copies of the binaries dumped from the Kindle and
 writes patched output files.  It verifies both the stock and the final md5 so
@@ -10,12 +10,14 @@ Usage:
         --audiomgrd /path/to/stock/audiomgrd \
         --libbluetooth /path/to/stock/libbluetooth.so \
         --kinamp /path/to/stock/KinAMP \
+        --powerd /path/to/stock/powerd \
         --outdir out/
 
 The resulting files are what belong on the device at:
     out/audiomgrd       -> /usr/bin/audiomgrd
     out/libbluetooth.so -> /usr/lib/libbluetooth.so
     out/KinAMP          -> /mnt/us/KinAMP/KinAMP
+    out/powerd          -> /usr/bin/powerd
 (remember to keep stock backups on the device!)
 """
 import argparse
@@ -31,6 +33,9 @@ PATCHED_LIBBLUETOOTH_MD5 = "54bc2242507b184920c31b714af77e74"
 
 STOCK_KINAMP_MD5 = "9b5a05bf72a038882a7dfb7cf9fb07bd"
 PATCHED_KINAMP_MD5 = "f4b815242d3765537d020550dd70ffcb"
+
+STOCK_POWERD_MD5 = "9d18603a3fd714f4143741e1fdcb522a"
+PATCHED_POWERD_MD5 = "f9dbdfc482afc5acc9541ed1ec05b2da"
 
 # KinAMP: replacement Thumb routine at 0x86a0 (74 bytes).  It calls
 # system() via the PLT entry at 0x16dc4 with an embedded command string:
@@ -100,22 +105,44 @@ def patch_kinamp(data: bytes) -> bytes:
     return out
 
 
+def patch_powerd(data: bytes) -> bytes:
+    """Make powerd's boot-splash/framework-ready check always report ready.
+
+    powerd's pbisplash check queries the Amazon framework LIPC sources
+    (com.lab126.kaf frameworkStarted and com.lab126.blanket load).  With the
+    framework stopped both are absent, so powerd always thinks the boot splash
+    is still showing and ignores the power button (Exit -> Sleep no-ops).
+    Replace the helper at 0x14888 with `mov r0, #1; bx lr` ("splash cleared").
+    """
+    require(data, STOCK_POWERD_MD5, "powerd")
+    d = bytearray(data)
+    off = 0x14888
+    if bytes(d[off:off + 8]) != bytes.fromhex("90119fe50dc0a0e1"):
+        raise SystemExit("powerd: unexpected bytes at 0x14888")
+    d[off:off + 8] = bytes.fromhex("0100a0e31eff2fe1")  # mov r0,#1; bx lr
+    out = bytes(d)
+    check_patched(out, PATCHED_POWERD_MD5, "powerd")
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--audiomgrd")
     ap.add_argument("--libbluetooth")
     ap.add_argument("--kinamp")
+    ap.add_argument("--powerd")
     ap.add_argument("--outdir", default="out")
     args = ap.parse_args()
 
-    if not any((args.audiomgrd, args.libbluetooth, args.kinamp)):
-        ap.error("give at least one of --audiomgrd, --libbluetooth, --kinamp")
+    if not any((args.audiomgrd, args.libbluetooth, args.kinamp, args.powerd)):
+        ap.error("give at least one of --audiomgrd, --libbluetooth, --kinamp, --powerd")
 
     os.makedirs(args.outdir, exist_ok=True)
     jobs = [
         (args.audiomgrd, "audiomgrd", patch_audiomgrd),
         (args.libbluetooth, "libbluetooth.so", patch_libbluetooth),
         (args.kinamp, "KinAMP", patch_kinamp),
+        (args.powerd, "powerd", patch_powerd),
     ]
     for src, name, fn in jobs:
         if not src:

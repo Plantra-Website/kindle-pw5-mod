@@ -1,0 +1,35 @@
+diff --git a/ui/base/x/x11_util.cc b/ui/base/x/x11_util.cc
+index c669fc6b23..915b57d42c 100644
+--- a/ui/base/x/x11_util.cc
++++ b/ui/base/x/x11_util.cc
+@@ -762,6 +762,12 @@ SkColorType ColorTypeForVisual(x11::VisualId visual) {
+   const auto* vis = connection->GetVisualInfoFromId(visual);
+   if (!vis)
+     return kUnknown_SkColorType;
++  // Kindle Xorg exposes the e-ink panel as 8-bit StaticGray (Y8). Render
++  // directly in Skia's 8-bit grayscale to match the native framebuffer.
++  if (vis->visual_type->c_class == x11::VisualClass::StaticGray &&
++      vis->format->bits_per_pixel == 8) {
++    return kGray_8_SkColorType;
++  }
+   // We don't currently support anything other than TrueColor and DirectColor.
+   if (!vis->visual_type->red_mask || !vis->visual_type->green_mask ||
+       !vis->visual_type->blue_mask) {
+@@ -949,9 +955,14 @@ bool XVisualManager::GetVisualInfo(x11::VisualId visual_id,
+     auto popcount = [](auto x) {
+       return std::bitset<8 * sizeof(decltype(x))>(x).count();
+     };
+-    *visual_has_alpha = popcount(info.red_mask) + popcount(info.green_mask) +
+-                            popcount(info.blue_mask) <
+-                        static_cast<std::size_t>(data.depth);
++    bool is_gray =
++        info.c_class == x11::VisualClass::StaticGray ||
++        info.c_class == x11::VisualClass::GrayScale;
++    *visual_has_alpha =
++        !is_gray &&
++        popcount(info.red_mask) + popcount(info.green_mask) +
++                popcount(info.blue_mask) <
++            static_cast<std::size_t>(data.depth);
+   }
+   return true;
+ }

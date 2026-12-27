@@ -5,8 +5,8 @@ KOReader version: `v2024.11-227-g9f61c230a_2025-03-09`, installed at
 `device/mnt/us/koreader/patches/`). Remove or rename a `.lua` file there to
 disable it.
 
-The frontlight and poweroff patches are described in
-`03-frontlight-poweroff.md`.
+The frontlight, poweroff and sleep patches are described in
+`03-frontlight-poweroff.md` and `10-sleep-and-powerd.md`.
 
 ## Patches
 
@@ -76,7 +76,7 @@ in the repo copy). Relevant changes from the stock/earlier config:
 | `footer.book_time_to_read` / `pages_left` | `false` | Cleaner footer |
 | `footer.order` | off, page_progress, percentage, chapter_time_to_read, time, battery | Custom footer order |
 | `cre_header_*` (author/battery/chapter/clock/page/title) | `0` | Hide CRE running headers |
-| `auto_suspend_timeout_seconds` | `600` | Auto suspend after 10 min |
+| `auto_suspend_timeout_seconds` | `600` | Auto-suspend after 10 minutes idle. Requires the patched `powerd` (see `10-sleep-and-powerd.md`); Exit → Sleep uses the same verified suspend path. |
 | `screensaver_type` | `"readingprogress"` | Sensible sleep screen |
 | `SSH_autostart` / `SSH_port` | `false` / `3333` | KOReader's SSH plugin off; our dropbear is on 3344 |
 

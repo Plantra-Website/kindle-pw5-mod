@@ -108,6 +108,30 @@ looks the way it does.
   SBC channels=2/mode=2. Listening test confirmed left-only tone only in the left
   ear (and right-only in right ear) — "it works :D".
 
+## Sleep / powerd pbisplash
+
+- Exit → Sleep was a no-op while the framework was stopped; `powerd` logged
+  `I def:pbisplash::Splash screen is on.  Ignoring power button` for every
+  `powerButton` LIPC set. `bootSplashCleanup` did not clear it.
+- Disassembly of `/usr/bin/powerd` showed the helper at `0x14888` queries
+  `com.lab126.kaf frameworkStarted` and `com.lab126.blanket load` via kdb names
+  `KAF_NAME`/`KAF_FRAMEWORK_STARTED`/`BLANKET_NAME`/`BLANKET_LOAD`; with those
+  LIPC sources absent the check always fails. The earlier idea that KOReader's
+  auto-suspend itself was the problem was wrong.
+- Binary-patched `powerd` at `0x14888` to `mov r0,#1; bx lr` (return "splash
+  cleared"). Verified full `Active → Screen Saver → Ready to suspend → kernel
+  mem suspend` and wake via short power press; KOReader redrew, frontlight/Wi-Fi/
+  Bluetooth daemons stayed up. Re-enabled KOReader `auto_suspend_timeout_seconds
+  = 600`; its AutoSuspend plugin resets powerd's t1 every 4 min
+  (`t1TimerReset`).
+- A direct write to `/sys/class/rtc/rtc0/wakealarm` was overwritten by powerd at
+  `handle_suspend`; scheduled wake must go through KOReader's WakeupMgr /
+  `com.lab126.powerd rtcWakeup` LIPC property.
+- Do not restart KOReader by backgrounding `/sbin/start koreader` immediately
+  after `killall reader.lua` while the old upstart job is still stopping; wait
+  for `initctl status koreader` to show `stop/waiting` (or reboot) instead. A
+  racing restart during testing caused an unexpected reboot.
+
 ## Lessons
 
 - Verify binary md5s before and after every patch; keep stock copies in two
