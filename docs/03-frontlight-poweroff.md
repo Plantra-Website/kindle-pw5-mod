@@ -14,7 +14,7 @@
 
 Use this doc when the frontlight is wrong or Exit lacks Power off/Reboot while the Amazon framework is stopped. Both fixes are user-space KOReader Lua patches loaded from the patches directory; no rootfs binary is modified. To disable a patch, rename its `.lua` file (see `docs/02-koreader-ux.md` section 2.1) or restore the backups in `docs/14-recovery-and-rollback.md` section 14.4.4.
 
-## 3.2 Frontlight: `2-kindle-frontlight-sysfs.lua`
+## 3.2 Frontlight: `1-kindle-frontlight-sysfs.lua`
 
 Problem: with the Amazon framework stopped, `powerd`'s `flIntensity` /
 `currentAmberLevel` LIPC properties no longer reliably reach the PW5 `fp9966`
@@ -30,8 +30,11 @@ The patch makes **sysfs the source of truth**:
 | Max brightness | `.../fp9966-bl1/max_brightness` |
 | Max warmth | `.../fp9966-bl0/max_brightness` |
 
-What it overrides in `device/mnt/us/koreader/patches/2-kindle-frontlight-sysfs.lua`
-(`KindlePowerD`):
+What it overrides in `device/mnt/us/koreader/patches/1-kindle-frontlight-sysfs.lua`
+(`KindlePowerD`). It is a priority-`1-` early patch and requires only
+`device/kindle/powerd` (not `device`), so it installs before `reader.lua` calls
+`require("device")` / `BasePowerD:new()`; initial frontlight init therefore uses
+sysfs and does not need powerd LIPC at boot:
 
 - `frontlightIntensityHW()` — reads the **actual sysfs brightness** and converts
   it to KOReader's native `fl_intensity` range using the sysfs `max_brightness`

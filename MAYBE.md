@@ -79,11 +79,13 @@ before trying anything on the device.
   - Optimized: deferred `/mnt/us` tmp cleanup, lazy browser image mount, raw
     waveform cache on `/var/local`, background iptables, PID poll instead of
     `sleep 1`, early hook without `started powerd` + frontlight sysfs guard fix,
-    zram guard, async `TOGGLED_SERVICES` stop, powerd LIPC wait before KOReader.
-    See `docs/01-fast-boot-and-ssh.md` section 1.5 (Lua init ~16.5 s, patches
-    ~17.5 s, plugins ~21.5 s, delayed marker ~23.5 s).
+    one background iptables block, zram single owner, early-priority frontlight
+    patch (no powerd wait), early non-UI bloat stop, lazy Quick settings,
+    UI-shown+1 s marker. See `docs/01-fast-boot-and-ssh.md` section 1.5 (Lua
+    init ~10.5–11 s, patches ~14–15 s, plugins ~20–21 s, actual UI marker ~22–23 s).
   - Remaining: `g_mass_storage` modprobe (~0.8 s) deferral, rootfs e2fsck/journal
-    recovery (~0.75 s), KOReader Lua/plugin load under the stock boot storm (~7 s)
+    recovery (~0.75 s), KOReader Lua/plugin load under the stock boot storm,
+    KinAMP lazy-loading/prewarm/nice -20/ionice profiling
     (`docs/01-fast-boot-and-ssh.md` section 1.5).
 - **Wi-Fi and SSH resilience**
   - Better Wi-Fi reconnect script, SSH key-only auth or subnet restriction, and

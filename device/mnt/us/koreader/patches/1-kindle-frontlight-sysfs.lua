@@ -3,7 +3,6 @@
 -- fp9966 LED when the Amazon framework is stopped, so go straight to sysfs
 -- and persist slider changes to /mnt/us/frontlight.conf.
 
-local Device = require("device")
 local KindlePowerD = require("device/kindle/powerd")
 
 local FL_FILE = "/sys/class/backlight/fp9966-bl1/brightness"

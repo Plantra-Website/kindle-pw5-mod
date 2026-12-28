@@ -13,8 +13,8 @@
 ## 2.1 What changed in KOReader
 
 KOReader version: `v2026.07.1` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09`
-on 2026-12-26 per `/mnt/us/koreader/version.log`; the `2-kindle-*` patches were
-kept), installed at `/mnt/us/koreader`. User patches live in
+on 2026-12-26 per `/mnt/us/koreader/version.log`; the `1-kindle-*`/`2-kindle-*`
+patches were kept), installed at `/mnt/us/koreader`. User patches live in
 `/mnt/us/koreader/patches/` (copies in `device/mnt/us/koreader/patches/`).
 Remove or rename a `.lua` file there to disable it.
 
@@ -48,13 +48,10 @@ When `settings.reader.lua` has `start_with = "history"`:
 
 ### 2.2.2 `2-kindle-quick-settings.lua` — Kindle-style Quick settings shade
 
-Replaces the stock frontlight dialog by overriding:
-
-```lua
-Device.showLightDialog = function(self)
-    UIManager:show(QuickSettings:new{})
-end
-```
+Replaces the stock frontlight dialog by overriding `Device.showLightDialog`.
+The patch file is now a tiny lazy loader: it loads the full widget implementation
+(`kindle-quicksettings-impl.lua`) only on the first call, avoiding ~27 widget
+module requires during boot.
 
 Panel contents (based on KOReader's `frontlightwidget.lua` v2024.11):
 
@@ -68,9 +65,10 @@ Panel contents (based on KOReader's `frontlightwidget.lua` v2024.11):
   `Device.showLightDialog`, the menu item, gesture action
   (`show_frontlight_dialog`) and dispatcher all open this panel.
 
-### 2.2.3 `2-kindle-frontlight-sysfs.lua`
+### 2.2.3 `1-kindle-frontlight-sysfs.lua`
 
-See `docs/03-frontlight-poweroff.md` section 3.2.
+Early-priority patch loaded before `require("device")`; see
+`docs/03-frontlight-poweroff.md` section 3.2.
 
 ### 2.2.4 `2-kindle-exit-reboot.lua`
 

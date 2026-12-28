@@ -71,7 +71,7 @@ not contain Amazon firmware, the jailbreak, credentials or books.
 | Kernel | `4.9.77-lab126` armv7l |
 | Access | Jailbroken root SSH on **TCP 22** (default SSH port) via KOReader's bundled `dropbear` (root password set on device, not in repo) |
 | Network | Wi-Fi DHCP address (use `<kindle-ip>` in examples; IP can change); SSH on default TCP port 22 (older revisions used `3344`) |
-| KOReader | `v2026.07.1` at `/mnt/us/koreader` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09` on 2026-12-26 per `version.log`; `2-kindle-*` patches preserved) |
+| KOReader | `v2026.07.1` at `/mnt/us/koreader` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09` on 2026-12-26 per `version.log`; `1-kindle-*`/`2-kindle-*` patches preserved) |
 | Rootfs | **Debug-only on this unit:** stays writable (`/dev/root` mounts `rw`) because `/etc/upstart/system.conf` keeps the final remount as `mount -o rw,remount /` instead of stock `ro` (see `docs/01-fast-boot-and-ssh.md` section 1.2.4). Normal installs should leave stock read-only and run `mntroot rw` before editing `/etc`, `/usr`, `/var/local`; `sync` before reboot |
 | Storage | `/dev/root` ext3 ~97% full (~16 MB free); `/mnt/us` `fuse.fsp` ~25 GB free; `/var/local` ~70 MB used / ~853 MB free, 8% used (measured 2026-12-27) |
 | Browser chroot | `/var/local/browser112` is a mountpoint for a 1 GiB ext4 loop image at `/mnt/us/browser112.img` (mounted lazily by `browser112.sh`/`chrome112.sh` when the browser opens, not at boot), freeing `/var/local` for rootfs-needed files. Chroot image uses ~366 MB / ~562 MB free, 39% used (measured 2026-12-27; main `chrome-profile` kept) |
@@ -86,12 +86,12 @@ sources are stopped — do not remove them without understanding those effects.
 
 | Area | What is on the device | Where documented |
 |---|---|---|
-| Fast boot / splash | `/etc/upstart/splash` stubs suppress the boot splash bar only; `x.conf` is `start on manual_x`; jobman disabled; motd empty; boot-timing optimizations and measured timeline in section 1.5 (powerd LIPC wait kept for reliable startup) | `docs/01-fast-boot-and-ssh.md`, `device/etc/upstart/*` |
-| Early hook / RAM saver / SSH / boot fallback | `/etc/upstart/koreader.conf`: 512 MiB zram swap, iptables 22, dropbear keep-alive loop; normal mode preflights KOReader files, launches KOReader under a ready watchdog, and starts the RAM saver only after `/var/tmp/koreader_ready`; missing files or startup failure time out to `resume_stock_inplace` (stock X in the same boot, no reboot); post-ready exit/crash triggers one-shot `/mnt/us/boot-stock` reboot to stock UI; `/mnt/us/disable-mods` persistent stock; optional Jobman hand-off; `bootguard.conf` fallback if hook never runs | `docs/01-fast-boot-and-ssh.md`, `docs/11-memory-and-swap.md`, `docs/14-recovery-and-rollback.md` |
+| Fast boot / splash | `/etc/upstart/splash` stubs suppress the boot splash bar only; `x.conf` is `start on manual_x`; jobman disabled; motd empty; boot-timing optimizations and measured timeline in section 1.5 (early frontlight patch removes powerd LIPC wait) | `docs/01-fast-boot-and-ssh.md`, `device/etc/upstart/*` |
+| Early hook / RAM saver / SSH / boot fallback | `/etc/upstart/koreader.conf`: one background iptables block (TCP 22 + UDP 8134), dropbear keep-alive loop, early non-UI bloat stop; normal mode preflights KOReader files, loads scoped waveform, launches KOReader (`nice -n -10`) under a ready watchdog, and starts the RAM saver only after `/var/tmp/koreader_ready` (actual full-screen UI shown + 1 s); missing files or startup failure time out to `resume_stock_inplace` (stock X in the same boot, no reboot); post-ready exit/crash triggers one-shot `/mnt/us/boot-stock` reboot to stock UI; `/mnt/us/disable-mods` persistent stock; optional Jobman hand-off; `bootguard.conf` fallback if hook never runs | `docs/01-fast-boot-and-ssh.md`, `docs/11-memory-and-swap.md`, `docs/14-recovery-and-rollback.md` |
 | KOReader UX | History = Home, Kindle-like Quick settings, sysfs frontlight, Exit → Power off (FBInk clear) / Reboot patches; `auto_suspend_timeout_seconds = 600`, `screensaver_type = "readingprogress"` | `docs/02-koreader-ux.md`, `docs/03-frontlight-poweroff.md`, `device/mnt/us/koreader/patches/` |
 | Sleep / auto-suspend | `/usr/bin/powerd` patched at `0x14888` (`mov r0,#1; bx lr`) to skip the `pbisplash` framework check. Manual Exit → Sleep and auto-suspend both work; short power press wakes with frontlight/Wi-Fi/BT intact | `docs/10-sleep-and-powerd.md` |
 | Battery / thermal logging + CPU | `/mnt/us/battery-log.sh` + `/etc/upstart/battery-log.conf` log battery/thermal/CPU CSV every 300 s (`/mnt/us/battery-log.csv`); CPU governor benchmark recorded in docs/10 (boot stays `performance` pending unplugged drain test) | `docs/10-sleep-and-powerd.md` section 10.5 |
-| Memory / swap | `/dev/zram0` 512 MiB compressed RAM swap (`lzo`), swappiness 60, no disk swap; created by the early hook before KOReader | `docs/11-memory-and-swap.md` |
+| Memory / swap | `/dev/zram0` 512 MiB compressed RAM swap (`lzo`), swappiness 60, no disk swap; single owner `/etc/upstart/zram_setup.conf` creates it when absent | `docs/11-memory-and-swap.md` |
 | On-demand X / KinAMP | `kinamp.sh` wrapper starts X via `/sbin/start x`, stops it on exit; KinAMP BT button patched to open `bt_menu.sh` picker; BT stack untouched by RAM saver | `docs/04-on-demand-x-and-kinamp.md`, `docs/05-bluetooth-picker.md` |
 | Bluetooth stereo | `audiomgrd` `0x5edc` (`mov r2,#2`), `libbluetooth.so` `0xdbfe8` (`num_channel=2`); stock SBC negotiation kept; verified L/R test tones | `docs/06-bluetooth-stereo.md`, `tools/patch_binaries.py` |
 | Navidrome | Streaming browser in `kinamp.koplugin` + `navidrome/`; config `/mnt/us/KinAMP/.navidrome.conf` is **not** in repo | `docs/09-navidrome.md` |
@@ -128,7 +128,7 @@ Bluetooth stock backups are under `/var/local/koreader-ux-backup/`
    KOReader's WakeupMgr (autoshutdown) or the `com.lab126.powerd rtcWakeup`
    LIPC property. Power-button wake is verified.
 3. **Framework stopped side effects.** Frontlight LIPC no longer reaches the
-   LED → `2-kindle-frontlight-sysfs.lua` writes `/sys/class/backlight/fp9966-bl{0,1}`.
+   LED → early-priority `1-kindle-frontlight-sysfs.lua` writes `/sys/class/backlight/fp9966-bl{0,1}`.
    Don't re-enable the Amazon framework on top of these mods without testing.
 4. **Keep Bluetooth daemons out of the RAM saver list.** `btmanagerd`,
    `acsbtfd`, `wmt_service` and `audiomgrd` must stay running. If restarting

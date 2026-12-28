@@ -15,7 +15,7 @@
 The Kindle PW5 has 512 MB of physical RAM (`MemTotal` ≈ 485,604 kB usable) and
 no disk swap. Chromium + Xorg + matchbox-keyboard need more headroom than the
 stock configuration leaves, so this mod creates a **512 MiB compressed RAM swap
-device (`/dev/zram0`)** in the early boot hook.
+device (`/dev/zram0`)** in the early boot zram job.
 
 ### 11.1.1 Current configuration (verified on the device)
 
@@ -113,17 +113,25 @@ set and can increase latency/CPU load if the device is thrashing.
 
 ### 11.3.1 Where it is configured
 
-`/etc/upstart/koreader.conf` (mirrored in `device/etc/upstart/koreader.conf`)
-runs as an upstart `task` very early in boot, before the Amazon framework and
-before KOReader:
+`/etc/upstart/zram_setup.conf` (mirrored in
+`device/etc/upstart/zram_setup.conf`) is now the single zram owner. It runs on
+`devcap_ready` and creates the 512 MiB swap when `/dev/zram0` is not already
+active; `koreader.conf` no longer touches zram (this removes the overlapping
+128/512 MiB setup race):
 
 ```sh
-# zram line inside the early koreader.conf hook
-swapoff /dev/zram0 2>/dev/null; echo 1 > /sys/block/zram0/reset 2>/dev/null; echo 536870912 > /sys/block/zram0/disksize 2>/dev/null; mkswap /dev/zram0 >/dev/null 2>&1; swapon /dev/zram0 2>/dev/null
+# inside the patched zram_setup.conf
+set +e
+if ! grep -q '^/dev/zram0 ' /proc/swaps 2>/dev/null; then
+    swapoff /dev/zram0 2>/dev/null
+    echo 1 > /sys/block/zram0/reset 2>/dev/null
+    echo 536870912 > /sys/block/zram0/disksize
+    mkswap /dev/zram0
+    swapon /dev/zram0
+fi
 ```
 
-The full early hook (start trigger, browser image mount, SSH, RAM saver) is in
-`docs/01-fast-boot-and-ssh.md` section 1.3.1.
+The early KOReader hook is in `docs/01-fast-boot-and-ssh.md` section 1.3.1.
 
 Line-by-line:
 
@@ -135,8 +143,8 @@ Line-by-line:
 | `mkswap /dev/zram0` | Write a fresh swap signature. |
 | `swapon /dev/zram0` | Activate the swap device. |
 
-The block is idempotent at boot and runs before the framework/bloat is stopped
-and before `reader.lua` starts, so swap is ready when Chromium launches.
+The guarded block is idempotent at boot and creates swap early; stock fallback
+and KOReader both get the same 512 MiB device.
 
 ### 11.3.2 Inspecting / verifying
 
@@ -166,7 +174,7 @@ ratio.
 
 ### 11.3.3 Resizing zram (e.g. 1 GiB for bigger browser sessions)
 
-Edit the single `disksize` line in `/etc/upstart/koreader.conf`, keeping the
+Edit the single `disksize` line in `/etc/upstart/zram_setup.conf`, keeping the
 surrounding reset/mkswap/swapon sequence:
 
 ```sh
@@ -199,8 +207,8 @@ Warnings:
   more anonymous pages into zram (helps with big idle Chromium tabs, may add
   latency); lowering it keeps pages in real RAM. It is not persisted by this
   mod — add an init command if you want a different value consistently.
-- To disable the zram setup from this hook, remove/comment the zram line in
-  `/etc/upstart/koreader.conf`, `sync`, reboot, and confirm `/proc/swaps` is
+- To disable the zram setup, remove/comment the creation block in
+  `/etc/upstart/zram_setup.conf`, `sync`, reboot, and confirm `/proc/swaps` is
   empty (or contains only whatever stock firmware configured).
 
 ## 11.4 Reference: Chromium memory settings

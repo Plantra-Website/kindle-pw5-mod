@@ -24,7 +24,7 @@ Rootfs (run `mntroot rw`; this unit's persistent `rw` rootfs is debug-only):
 - `/etc/upstart/bootguard.conf` — last-resort stock-X fallback if `/mnt/us` hook never runs
 - `/etc/upstart/system_setup_after_shpm.conf` — added `start on started system_setup`
 - `/etc/upstart/userstore_common_utils` — deferred `/mnt/us` `*.tmp` cleanup off the boot path
-- `/etc/upstart/zram_setup.conf` — skip stock 128 MiB zram creation if the hook already set 512 MiB
+- `/etc/upstart/zram_setup.conf` — single zram owner: creates 512 MiB swap when absent (guarded, no hook race)
 - `/etc/upstart/system.conf` — **debug-only:** post-start final remount changed `ro` → `rw` so `/` stays writable; normal installs should keep stock `ro`; exact copy in `device/etc/upstart/system.conf`
 - `/etc/upstart/jobman_recovery.conf` → `.disabled`
 - `/etc/upstart/koreader-ssh.conf` / `koreader-sshd.conf` → `.disabled`
@@ -43,7 +43,7 @@ User store (`/mnt/us`, always writable):
 - `/mnt/us/koreader/koreader.sh` — skip pillow disable LIPC; drop `stored` from `TOGGLED_SERVICES` (avoids Mesquite restart reboot on early failure)
 - `/mnt/us/browser112/waveform_profile.sh` — scoped waveform loader with stock fallback and `/var/local/waveform-profiles/*.wbf` raw cache; logs to `/mnt/us/koreader-boot.log`
 - `/mnt/us/battery-log.sh` — battery/thermal/CPU CSV logger; `/etc/upstart/battery-log.conf` starts it at boot; output `/mnt/us/battery-log.csv`
-- `/mnt/us/koreader/patches/2-kindle-{home,quick-settings,frontlight-sysfs,exit-reboot,boot-ready}.lua`
+- `/mnt/us/koreader/patches/1-kindle-frontlight-sysfs.lua` + `2-kindle-{home,quick-settings,exit-reboot,boot-ready}.lua` + `kindle-quicksettings-impl.lua` (lazy Quick settings body)
 - `/mnt/us/koreader/settings.reader.lua`, `settings/gestures.lua`
 - `/mnt/us/koreader/frontend/ui/elements/{filemanager,reader}_menu_order.lua`
   — `"terminal"` added (optional/legacy from kTerm experiments)
@@ -64,7 +64,8 @@ User store (`/mnt/us`, always writable):
 |---|---|
 | `/mnt/us/koreader/koreader.sh` | `/mnt/us/koreader/koreader.sh.bak-fastboot`; `/mnt/us/koreader/koreader.sh.bak-before-stored-fix` |
 | `/mnt/us/browser112/browser112.sh`, `/etc/upstart/koreader.conf`, `/etc/upstart/bootguard.conf` | `/mnt/us/backups/pre-waveform-lifecycle/{browser112.sh,koreader.conf,bootguard.conf}` |
-| Boot-timing files: `userstore_common_utils`, `koreader.conf`, `zram_setup.conf`, `browser112.sh`, `chrome112.sh`, `waveform_profile.sh`, `koreader.sh`, `2-kindle-frontlight-sysfs.lua` | `/mnt/us/backups/pre-boot-timing/` |
+| Boot-timing files: `userstore_common_utils`, `koreader.conf`, `zram_setup.conf`, `browser112.sh`, `chrome112.sh`, `waveform_profile.sh`, `koreader.sh`, old `2-kindle-frontlight-sysfs.lua` (now `1-kindle-frontlight-sysfs.lua`) | `/mnt/us/backups/pre-boot-timing/` |
+| Early frontlight patch / launch cleanup / lazy Quick settings | `/mnt/us/backups/pre-early-patch/`, `/mnt/us/backups/pre-lazy-patch/` |
 | `/mnt/us/koreader/patches/*` | `/var/local/koreader-ux-backup/patches/`; pre-boot-hardening copies for `exit-reboot` in `/mnt/us/backups/pre-boot-hardening/` |
 | `/etc/upstart/koreader.conf`, `/etc/upstart/x.conf` | `/mnt/us/backups/pre-boot-hardening/{koreader.conf,x.conf}`; repo `device/` tree |
 | `/etc/upstart/system.conf` (debug-only change) | Repo `device/etc/upstart/system.conf`; stock line is `mount -o ro,remount /` under `#Mounting root RO` (no on-device stock backup) |
@@ -135,7 +136,7 @@ stopped; remove or keep `bt_menu.*` as desired.)
 ### 14.4.4 Restore KOReader patches/settings
 
 ```sh
-cp -a /var/local/koreader-ux-backup/patches/. /mnt/us/koreader/patches/   # or remove 2-kindle-*.lua
+cp -a /var/local/koreader-ux-backup/patches/. /mnt/us/koreader/patches/   # or remove 1-kindle-*/2-kindle-*.lua/kindle-quicksettings-impl.lua
 cp /mnt/us/koreader/koreader.sh.bak-fastboot /mnt/us/koreader/koreader.sh
 cp /var/local/koreader-ux-backup/settings.reader.lua /mnt/us/koreader/settings.reader.lua
 cp /var/local/koreader-ux-backup/gestures.lua /mnt/us/koreader/settings/gestures.lua

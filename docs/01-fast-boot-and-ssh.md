@@ -131,41 +131,50 @@ start on mounted_userstore and loaded_touch and display_ready
 task
 script
     set +e
-    ...  # 512 MiB zram swap; background iptables 22; dropbear keep-alive
-    ...  # stock_mode / Jobman / preflight checks; launch koreader.sh in background
-    ...  # wait for /var/tmp/koreader_ready, then start the RAM saver
+    ...  # one background iptables block (TCP 22 + Calibre UDP 8134); dropbear keep-alive
+    ...  # stock_mode / Jobman / preflight checks; stop non-UI telemetry/bloat subset
+    ...  # load waveform profile; launch koreader.sh under nice -n -10
+    ...  # wait for /var/tmp/koreader_ready (actual UI shown + 1 s), then start RAM saver
 end script
 ```
 
 Key points:
 
 - Starts as soon as `mounted_userstore`, `loaded_touch` and `display_ready` are
-  ready — before the Amazon home/X. After doing the early boot work it
-  explicitly waits for powerd's `state` and `flIntensity` LIPC properties before
-  launching KOReader: the initial `KindlePowerD` init reads `flIntensity` before
-  user patches load, so launching before powerd registers it crashes KOReader
-  (tested; the wait adds ~2 s but keeps startup reliable).
-- First line resets `/dev/zram0` and enables **512 MiB compressed RAM swap**
-  (`disksize=536870912`) before KOReader/Chromium start. No disk swap is enabled
-  by default; see `docs/11-memory-and-swap.md` sections 11.2–11.3 for disk-swap
-  tradeoffs and zram configuration/resizing. `zram_setup.conf` now skips its
-  stock 128 MiB creation when `/dev/zram0` is already active.
+  ready — before the Amazon home/X. No powerd wait is needed: the frontlight
+  patch is now an **early priority patch** (`1-kindle-frontlight-sysfs.lua`)
+  loaded before `require("device")`, so `BasePowerD:new()` gets sysfs values
+  instead of calling powerd's `flIntensity` LIPC property during initial
+  KindlePowerD setup.
+- **512 MiB compressed RAM swap** (`disksize=536870912`) is now owned solely by
+  `/etc/upstart/zram_setup.conf` (single owner; koreader.conf no longer touches
+  zram, avoiding the overlapping 128/512 MiB setup race). No disk swap is
+  enabled by default; see `docs/11-memory-and-swap.md` sections 11.2–11.3.
 - The browser chroot image `/mnt/us/browser112.img` (1 GiB ext4 loop image) is
-  **not mounted at boot** any more: `browser112.sh`/`chrome112.sh` mount it
-  lazily at `/var/local/browser112` when the browser opens, keeping the ~0.9 s
+  **not mounted at boot**: `browser112.sh`/`chrome112.sh` mount it lazily at
+  `/var/local/browser112` when the browser opens, keeping the ~0.9 s
   loop/ext4 recovery off the boot path. The image is created with
   `dd`+`mkfs.ext4` and populated from the Ubuntu 18.04 armhf chroot; current
   mount layout and measured usage are in `docs/00-ai-handoff.md`.
-- `iptables` INPUT rule opens TCP 22 (the default SSH port; needed because the
-  stock firewall policy is DROP). It is applied in the background so cold
-  iptables startup does not block KOReader launch. Keep this port number
-  identical to the `dropbear -p` flag below. Older revisions used 3344.
+- One background block owns both boot-time `iptables` rules: TCP 22 (the default
+  SSH port; stock firewall policy is DROP) and Calibre companion UDP 8134.
+  `koreader.sh` no longer adds/removes the duplicate 8134 rule, so there is no
+  xtables-lock contention during startup. Keep the SSH port identical to the
+  `dropbear -p` flag below; older revisions used 3344.
 - Dropbear: KOReader's bundled `/mnt/us/koreader/dropbear` run from its
   directory with `-E -R -p 22 -n`; `-R` generates host keys as needed.
   These are the flags carried over from the working setup — keep them exactly
   (root login uses the root password set on the device).
   A keep-alive loop restarts it every 5 s if it dies.
-- Background RAM saver starts only after KOReader is ready, then runs every
+- Before Lua/plugin init the hook stops a non-UI telemetry/bloat subset
+  (`battstressd logmgr perfd stackdumpd minerva_service minervad minervaproxy
+  ace_messaging_service webreader playermgr playermgr_limit`) while leaving
+  framework/lab126_gui/pillow/kb/stored, dbus/dynconfig, Wi-Fi/Bluetooth,
+  powerd and stock UI fallback dependencies alone.
+- KOReader launches via `nice -n -10`; the Quick settings implementation is
+  lazy-loaded on first `Device.showLightDialog` call
+  (`2-kindle-quick-settings.lua` stub → `kindle-quicksettings-impl.lua`).
+- Background RAM saver starts only after the UI-ready marker, then runs every
   10 s while `reader.lua` exists (and one more time after it exits), stopping
   the Java home (`framework`/`cvm`), chrome (`webreader`), `pillow`, `kb`,
   `lab126_gui`, and Amazon bloat jobs. **Bluetooth daemons are intentionally
@@ -174,15 +183,13 @@ Key points:
 - `koreader.sh` is launched in the background by the hook; the hook remains
   alive as the ready watchdog and exit handler. `koreader.sh` leaves `stored`
   (Mesquite) out of its `TOGGLED_SERVICES` list so an early failed start cannot
-  make Mesquite crash-loop into a reboot, and stops the remaining
-  `TOGGLED_SERVICES` asynchronously so they do not block reader startup (see
-  section 1.3.1.1).
+  make Mesquite crash-loop into a reboot, stops the remaining
+  `TOGGLED_SERVICES` asynchronously, and no longer runs duplicate iptables
+  commands.
 - Boot waveform loading uses the raw `.wbf` cache in
   `/var/local/waveform-profiles/` when present (fast ext3 reload), falling back
   to `/mnt/us/browser112/*.wbf` then `*.bin.gz`; see section 1.5 and
-  `docs/13-eink-panel-and-waveform.md` section 13.3.1. The hook then waits for
-  powerd LIPC readiness before launching KOReader (see above).
-
+  `docs/13-eink-panel-and-waveform.md` section 13.3.1.
 #### 1.3.1.1 Boot coordinator, watchdog and stock fallback
 
 The hook keeps the Amazon boot chain running until KOReader proves it is ready,
@@ -195,15 +202,19 @@ so an early failure returns to the normal stock UI in the same boot:
   `/mnt/us/koreader/koreader.sh` is not executable, the hook calls
   `resume_stock_inplace` immediately instead of launching KOReader.
 - Otherwise it launches KOReader in the background under a ready watchdog
-  (60 s timeout). `patches/2-kindle-boot-ready.lua` writes
-  `/var/tmp/koreader_ready` 5 s after the UI loop starts.
+  (60 s timeout). `patches/2-kindle-boot-ready.lua` now writes
+  `/var/tmp/koreader_ready` only after a full-screen FileManager/Reader widget
+  is shown, plus a 1 s settle delay (actual UI-ready marker, not a fixed timer).
 - If the launcher dies or the ready marker never appears before timeout, the
   hook kills leftover KOReader processes and calls `resume_stock_inplace` in the
   same boot: it touches `/var/tmp/koreader_stock_mode`, waits for
   `dbus`/`dynconfig`, and starts stock X via `/sbin/start x`. The stock chain
   was never stopped, so the normal Amazon UI comes up without a reboot.
-- Once ready, the hook logs `KOReader ready` and starts the background RAM
-  saver; that is the only point where the Amazon UI services are stopped.
+- Once the UI-ready marker appears, the hook logs `KOReader ready` and starts
+  the background RAM saver; that is the only point where the Amazon UI services
+  are stopped.
+- Boot bloat subset (`battstressd`, telemetry, etc.) is stopped before launch;
+  core stock-UI services stay running for in-place fallback.
 - Post-ready exit/crash: if `/var/tmp/koreader_shutdown` (touched by
   `2-kindle-exit-reboot.lua` for intentional Reboot/Power off) is absent, the
   hook touches `/mnt/us/boot-stock`, syncs and reboots. On the next boot
@@ -228,12 +239,13 @@ so an early failure returns to the normal stock UI in the same boot:
 - `koreader.sh` omits `stored` from `TOGGLED_SERVICES`: Mesquite `stored` has a
   5-restart reboot guard and can crash-loop if started by `koreader.sh` cleanup
   before X/framework are ready.
-- Boot reliability depends on **both** the powerd LIPC wait in `koreader.conf`
-  and the frontlight patch really using sysfs: `KindlePowerD` init reads
-  powerd's `flIntensity` before patches load, so the hook must wait for powerd;
-  after init, the fixed `is_our_device()` check
-  (`self.fl_intensity_files[1] == FL_FILE`, previously the nonexistent singular
-  `fl_intensity_file`) keeps runtime frontlight reads/writes on sysfs.
+- Boot reliability depends on `1-kindle-frontlight-sysfs.lua` loading early
+  (priority `1-` before `require("device")`) and not requiring `device` itself;
+  it overrides `KindlePowerD` methods before `BasePowerD:new()` reads
+  `frontlightIntensityHW()`, so initial PowerD init uses sysfs and no longer
+  races powerd LIPC. Its `is_our_device()` check uses
+  `self.fl_intensity_files[1] == FL_FILE` (previously the nonexistent singular
+  `fl_intensity_file`).
 
 Verified on device: normal boot; missing `reader.lua` -> stock UI in the same
 boot via preflight (no reboot); failing `reader.lua` -> watchdog + stock UI in
@@ -253,11 +265,13 @@ because pillow is already stopped by the hook and the LIPC call could block for
 +            # [fastboot patch] pillow is stopped by koreader boot hook; skip 10s lipc timeout
 ```
 
-`TOGGLED_SERVICES` also drops `stored` so a failed early start cannot trigger
-Mesquite's restart-reboot guard. Backups:
-`/mnt/us/koreader/koreader.sh.bak-fastboot` (before the stored fix) and
-`/mnt/us/koreader/koreader.sh.bak-before-stored-fix` (immediately before the
-stored fix).
+`TOGGLED_SERVICES` drops `stored` so a failed early start cannot trigger
+Mesquite's restart-reboot guard, stops the remaining services asynchronously,
+and no longer runs synchronous iptables commands (the hook owns all boot-time
+rules). Backups: `/mnt/us/koreader/koreader.sh.bak-fastboot`,
+`/mnt/us/koreader/koreader.sh.bak-before-stored-fix`, and
+`/mnt/us/backups/pre-early-patch/koreader.sh` /
+`/mnt/us/backups/pre-lazy-patch/koreader.sh`.
 
 ### 1.3.3 SSH cleanup + motd
 
@@ -298,10 +312,10 @@ harmless. See `device/etc/profile`.)
 Measured on this unit after reboot:
 
 - Optimized 2026-12-27: KOReader Lua init (`Current time`) starts around
-  **16–17 s** after power-on; the boot-ready patch applies around **17–18 s**,
-  plugins finish around **21–22 s**, and the delayed `/var/tmp/koreader_ready`
-  marker is written around **23–24 s** (it is scheduled 5 s after the boot-ready
-  patch; see section 1.5).
+  **10–11 s** after power-on; the boot-ready patch applies around **14–15 s**,
+  quick settings patch around **18–19 s**, plugins finish around **20–21 s**,
+  and `/var/tmp/koreader_ready` (actual full-screen UI shown + 1 s settle) is
+  written around **22–23 s** (see section 1.5; varies ~±1 s by boot).
 - `Xorg`/`awesome`/`blanket` are **not** running, and `powerd` is running by the
   time the KOReader UI is usable.
 - `MemAvailable` ≈ **223 MB** in the original idle snapshot (later measurements
@@ -322,28 +336,27 @@ Measured on this unit after reboot:
 
 ## 1.5 Boot timing deep dive (2026-12-27)
 
-Measured using `dmesg` timestamps, `/usr/share` upstart `f_milestone` syslog
-lines, `/mnt/us/koreader-boot.log`, and `/mnt/us/koreader/crash.log` timestamps.
-Wall times are normalized to kernel start (uptime 0) and rounded to 0.1 s.
+Measured using `dmesg` timestamps, upstart `f_milestone` syslog lines,
+`/mnt/us/koreader-boot.log`, and `/mnt/us/koreader/crash.log` timestamps.
+Wall times are normalized to kernel start (uptime 0) and rounded to ~0.1 s;
+recent boots vary by about ±1 s.
 
-| Milestone | Before (21:38 boot) | After (22:03 boot) | Change |
+| Milestone | Before (21:38 boot) | Final (22:40–22:43 boots) | Change |
 |---|---:|---:|---:|
 | `mounted_userstore` event (`fs50`) | 11.86 s | ~10.2–10.4 s | ~−1.5 s |
-| `koreader` hook starts zram reset | 13.45 s | ~10.4 s | ~−3.0 s |
-| waveform reload done | 16.97 s | ~10.6 s | ~−6.4 s |
-| powerd LIPC wait done / wrapper PID | 17.4 s | ~12.5–13.5 s | ~−4.0 to −4.9 s |
-| KOReader Lua init starts (`Current time` log) | 19.4 s | ~16.5 s | ~−2.9 s |
-| KOReader boot-ready patch applied | 20.4 s | ~17.5 s | ~−2.9 s |
-| plugins loaded | 23.4 s | ~21.5 s | ~−1.9 s |
-| `/var/tmp/koreader_ready` marker written | 25.4 s | ~23.5 s | ~−1.9 s |
+| waveform reload done | 16.97 s | ~10.5 s | ~−6.5 s |
+| `koreader.conf` records wrapper PID | 17.4 s | ~10.0–10.6 s | ~−7 s |
+| `reader.lua` Lua init starts (`Current time` log) | 19.4 s | ~10.5–11.0 s | ~−8.5 s |
+| KOReader boot-ready patch applied | 20.4 s | ~14–15 s | ~−5.5 s |
+| Quick settings patch / plugins loaded | ~22 / 23.4 s | ~19 / 20–21 s | ~−2.5 to −3.4 s |
+| `/var/tmp/koreader_ready` marker | 25.4 s (fixed timer) | ~22–23 s (UI shown + 1 s) | actual UI metric |
 
-The last rows move less than the early hook because KOReader must wait for
-powerd's LIPC properties (initial `KindlePowerD` init reads `flIntensity`) and
-then overlaps the CPU-heavy stock boot storm; Lua/library init takes ~5–7 s
-instead of ~1–2 s. The marker itself is a fixed 5 s schedule after the
-boot-ready patch (safety delay for the fallback watchdog).
+The old marker was a fixed 5 s schedule after the boot-ready patch, so it
+measured a timer rather than UI readiness. It now fires after a full-screen
+FileManager/Reader widget (`covers_fullscreen`) is shown plus a 1 s settle
+delay; `KOReader ready` in the boot log is an actual UI-ready timestamp.
 
-Implemented time-saving changes:
+Implemented time-saving and hardening changes:
 
 1. **Deferred `/mnt/us` `*.tmp` cleanup** (`/etc/upstart/userstore_common_utils`):
    the cold `find /mnt/us/. -type f -name '*.tmp' -exec rm -f {} \;` took ~2 s
@@ -357,24 +370,37 @@ Implemented time-saving changes:
    at boot) over gzip on FUSE (~1.6 s) and raw on FUSE (~2.5 s), with `/mnt/us`
    raw/gzip fallbacks. Raw files are derived from the canonical
    `/mnt/us/browser112/400_B158_*.bin.gz` profiles and are not in the repo.
-4. **Hook launch path**: iptables rule is applied in the background; the fixed
-   `sleep 1` after launching the KOReader wrapper is replaced by a 50 ms PID-file
-   poll; early trigger on `mounted_userstore`/`loaded_touch`/`display_ready`,
-   then an explicit wait for powerd's `state`/`flIntensity` LIPC properties
-   before launching KOReader (required for initial PowerD init).
-5. **Stock zram guard** (`/etc/upstart/zram_setup.conf`): skips its 128 MiB
-   creation when the hook already initialized `/dev/zram0` as 512 MiB.
-6. **Async KOReader service stop** (`koreader.sh`): `TOGGLED_SERVICES` stops are
-   backgrounded so upstart contention does not delay `reader.lua` startup.
+4. **Early-priority frontlight patch** (`patches/1-kindle-frontlight-sysfs.lua`):
+   renamed from `2-` and no longer requires `device`; it loads before
+   `require("device")` and overrides `KindlePowerD` methods so initial
+   `BasePowerD:new()` reads sysfs instead of powerd `flIntensity`. Removed the
+   ~2–3 s explicit powerd LIPC wait from `koreader.conf`.
+5. **One background iptables block** in `koreader.conf` owns both TCP 22 and
+   Calibre UDP 8134; `koreader.sh` no longer adds/removes the duplicate 8134
+   rule, avoiding xtables-lock contention and SSH-open/closed races.
+6. **Single zram owner** (`/etc/upstart/zram_setup.conf`): creates the 512 MiB
+   zram swap once when `/dev/zram0` is absent (with `set +e` so optional
+   `swapoff` cannot abort the job); `koreader.conf` no longer races it.
+7. **Early non-UI bloat stop + async KOReader work**: before launch the hook
+   stops telemetry/logging/bloat (`battstressd logmgr perfd stackdumpd minerva*`
+   etc.) while leaving stock UI core and fallback dependencies running;
+   `koreader.sh` stops `TOGGLED_SERVICES` asynchronously and skips the
+   `disableEnablePillow` LIPC wait. KOReader also launches with `nice -n -10`.
+8. **Lazy Quick settings**: `2-kindle-quick-settings.lua` is now a tiny stub that
+   loads `kindle-quicksettings-impl.lua` only on the first
+   `Device.showLightDialog` call.
+9. **UI-ready marker**: `2-kindle-boot-ready.lua` hooks `UIManager.show` and
+   writes `/var/tmp/koreader_ready` 1 s after the first full-screen widget is
+   shown.
 
 Remaining candidates (not changed):
 
 - `modprobe g_mass_storage` in `filesystems_userstore` pre-start (~0.8 s and
   still on the critical path); deferring it may affect USB mass-storage export.
-- rootfs ext3 journal recovery / `e2fsck` warning in early boot (~0.75 s);
+- Rootfs ext3 journal recovery / `e2fsck` warning in early boot (~0.75 s);
   needs an offline filesystem check, not a live edit.
-- KOReader Lua/plugin load (~7 s when overlapping stock boot) — preloading/warming
-  libraries or trimming more stock boot work conflicts with keeping the stock
-  fallback chain available.
+- KOReader Lua/plugin phase still takes ~8–10 s while overlapping the stock boot
+  storm; profiling CPU/FUSE/process contention during 10–22 s, lazy-loading
+  KinAMP pieces, warming page cache, or trying `nice -n -20`/`ionice` are next.
 - `zram_setup` still sleeps forever after its guard; harmless but could be
   disabled if the hook is guaranteed to run.
