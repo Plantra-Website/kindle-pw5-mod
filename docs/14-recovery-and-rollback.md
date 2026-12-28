@@ -39,6 +39,7 @@ Rootfs (this unit stays `rw`; stock units need `mntroot rw`):
 User store (`/mnt/us`, always writable):
 
 - `/mnt/us/koreader/koreader.sh` — skip pillow disable LIPC; drop `stored` from `TOGGLED_SERVICES` (avoids Mesquite restart reboot on early failure)
+- `/mnt/us/browser112/waveform_profile.sh` — scoped waveform loader with stock fallback; logs to `/mnt/us/koreader-boot.log`
 - `/mnt/us/koreader/patches/2-kindle-{home,quick-settings,frontlight-sysfs,exit-reboot,boot-ready}.lua`
 - `/mnt/us/koreader/settings.reader.lua`, `settings/gestures.lua`
 - `/mnt/us/koreader/frontend/ui/elements/{filemanager,reader}_menu_order.lua`
@@ -59,6 +60,7 @@ User store (`/mnt/us`, always writable):
 | File | Backup |
 |---|---|
 | `/mnt/us/koreader/koreader.sh` | `/mnt/us/koreader/koreader.sh.bak-fastboot`; `/mnt/us/koreader/koreader.sh.bak-before-stored-fix` |
+| `/mnt/us/browser112/browser112.sh`, `/etc/upstart/koreader.conf`, `/etc/upstart/bootguard.conf` | `/mnt/us/backups/pre-waveform-lifecycle/{browser112.sh,koreader.conf,bootguard.conf}` |
 | `/mnt/us/koreader/patches/*` | `/var/local/koreader-ux-backup/patches/`; pre-boot-hardening copies for `exit-reboot` in `/mnt/us/backups/pre-boot-hardening/` |
 | `/etc/upstart/koreader.conf`, `/etc/upstart/x.conf` | `/mnt/us/backups/pre-boot-hardening/{koreader.conf,x.conf}`; repo `device/` tree |
 | `/etc/upstart/system.conf` | Repo `device/etc/upstart/system.conf`; stock line is `mount -o ro,remount /` under `#Mounting root RO` (no on-device stock backup) |
@@ -207,4 +209,6 @@ section 1.2.4). To restore stock read-only behavior:
 - Browser config files are in the repo under `device/etc/upstart/x.conf` and
   `browser112/`; production x.conf/eink_tune.so/chrome112.sh can be restored from
   there. Waveform profiles on `/mnt/us/browser112/400_B158_*.bin.gz` include a
-  stock copy; `/mnt/wfm` remains untouched.
+  stock copy; `/mnt/wfm` remains untouched. To force the stock waveform at any
+  time without rebooting, run
+  `sh /mnt/us/browser112/waveform_profile.sh stock`.

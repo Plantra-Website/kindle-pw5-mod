@@ -32,8 +32,9 @@ material, not required reading.
 - Sleeps and wakes reliably with the power button, auto-suspend and a patched
   `powerd`, keeping Wi-Fi and Bluetooth daemons alive.
 - Runs Chromium 112 on the native 8-bit e-ink display with A2 speed, periodic
-  partial cleanup and full-panel GC16 idle cleanup; optimized waveform profiles
-  for browser and KOReader are staged for lifecycle integration.
+  partial cleanup and full-panel GC16 idle cleanup; scoped browser/KOReader
+  waveform profiles are wired into boot and browser lifecycle with stock
+  fallback.
 
 **How to read this repo:**
 

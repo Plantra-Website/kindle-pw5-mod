@@ -2,7 +2,7 @@
 
 **In plain English:** Explains how the e-ink panel refreshes, how fast each refresh mode is, and how the vendor waveform file was analyzed and copied into safer/optimized browser and KOReader profiles. These changes are independent of Chromium.
 
-**Risk:** medium — custom waveform profiles alter panel drive timing; production stays on the stock waveform and the original blob is never modified.
+**Risk:** medium — custom waveform profiles alter panel drive timing; scoped profiles are active through `waveform_profile.sh`, the stock copy and `/mnt/wfm` original remain untouched, and failures fall back to stock.
 
 ## In this document
 - **13.1** Summary and hardware stack — panel and refresh chain
@@ -154,8 +154,10 @@ real blob (only frame-count bytes edited; vendor `.wbf` is not committed):
   `9d31c37a4cf7bb355f497b0a480fddf3`): unmodified original for rollback.
 
 All three files are uploaded and each reload was accepted (`reload waveform file
-... done`). Production currently still uses the stock waveform; boot/browser
-profile-switching lifecycle is not wired yet.
+... done`). They are wired into the boot/browser lifecycle through
+`/mnt/us/browser112/waveform_profile.sh` (see section 13.3.1). The original
+`/mnt/wfm` blob is untouched; the helper always falls back to the stock copy if
+a requested profile is missing or reload fails.
 
 Test procedure for visual checks: after a waveform probe/stress stage, stop
 KOReader (do not let it redraw), keep the original waveform loaded, and run
@@ -164,12 +166,31 @@ full GC16 refresh, ~425 ms zone 7 / ~366 ms zone 8) so the panel is uniform
 white for inspecting ghosting/banding. Restart KOReader with
 `/sbin/start koreader` after inspection.
 
+### 13.3.1 Profile lifecycle and fallback
+
+- **Helper:** `/mnt/us/browser112/waveform_profile.sh browser|koreader|stock`
+  writes `reload <path>` to `/proc/hwtcon/cmd`, logs to
+  `/mnt/us/koreader-boot.log` (`waveform: ...`), and reloads
+  `400_B158_stock.bin.gz` if the requested profile is missing or reload fails.
+- **Boot:** normal boot loads the KOReader profile after preflight passes and
+  before launching `koreader.sh`. `stock_mode()`, `resume_stock_inplace()`, and
+  `bootguard.conf` load the stock profile before starting stock X.
+- **Browser:** `browser112.sh` loads the browser profile before starting
+  X/chromium; its exit trap stops X, restores 8 bpp, reloads the KOReader
+  profile, and restarts KOReader.
+
+Verified on device (2026-12-27, temp 26 °C / zone 8): boot loads KOReader
+(`dmesg` reload confirmed); browser launch loads browser before X/Chromium and
+exit restores KOReader; missing browser profile falls back to stock and logs it;
+one-shot `boot-stock` loads stock for the Amazon UI and a normal reboot returns
+to KOReader with the KOReader profile. Still do a quick visual KOReader page-turn
+check and a zone 7↔8 temperature-drift check when the panel is cooler.
+
 Safety caveats: shortening A2 removes active drive pulses in zone 7 (10→8/7) and
 can leave incomplete pigment migration, ghosting, DC imbalance or retention;
 colder zones must keep their active pulse counts. The on-disk `/mnt/wfm` blob is
-untouched, original/stock copy is available for rollback, and the modified
-profiles are not active outside controlled tests until lifecycle integration.
-6-frame A2 cuts 3 of 9 active pulses and was not tested/adopted.
+untouched and the original/stock copy is available for rollback. 6-frame A2 cuts
+3 of 9 active pulses and was not tested/adopted.
 
 ## 13.4 Reference: procfs audit, cleanup findings and safety
 

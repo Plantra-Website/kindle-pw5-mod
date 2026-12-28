@@ -98,11 +98,19 @@ ls -l /etc/upstart/*.disabled
 - [x] `eink_tune` idle/union cleanup issues one full-panel GC16 `umode=1` pass;
       paused video frame + tab bar clean in tests. Active video periodic cleanup
       stays partial AUTO on the video rect (no full-screen flashes).
-- [x] Optimized waveform profiles generated under `/mnt/us/browser112/`
+- [x] Scoped waveform profiles under `/mnt/us/browser112/`
       (`400_B158_browser.bin.gz`, `400_B158_koreader.bin.gz`,
-      `400_B158_stock.bin.gz`) and reload-tested; production still uses stock
-      waveform until boot/browser profile switching is wired.
-- [x] Original `/mnt/wfm` partition untouched; original waveform reload verified.
+      `400_B158_stock.bin.gz`) load through `waveform_profile.sh`; boot log/dmesg
+      confirm reload completion.
+- [x] Normal boot loads the KOReader profile; browser launch loads the browser
+      profile before X/Chromium and restores KOReader on exit; one-shot
+      `boot-stock`/stock mode loads the stock profile; a missing browser profile
+      falls back to stock and logs it.
+- [ ] Visual KOReader page-turn check with the 8-frame profile and zone 7↔8
+      temperature drift check (current test was zone 8 at 26 °C; zone 7 reload
+      was verified earlier).
+- [x] Original `/mnt/wfm` partition untouched; original/stock rollback copy
+      exists.
 - [x] Boot coordinator normal boot writes `normal boot` + `KOReader ready` to
       `/mnt/us/koreader-boot.log`; `/var/tmp/koreader_ready` exists while
       KOReader is running.

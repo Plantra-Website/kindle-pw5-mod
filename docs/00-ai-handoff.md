@@ -34,9 +34,8 @@ not contain Amazon firmware, the jailbreak, credentials or books.
 - **Sleep:** Exit → Sleep, auto-suspend and power-button wake work with the
   Amazon framework stopped; Wi-Fi and Bluetooth daemons stay alive.
 - **Browser / e-ink:** Chromium 112 runs on the native Y8 display with
-  `eink_tune` cleanup; optimized waveform profiles for browser and KOReader are
-  generated and reload-tested, with production still on the stock waveform until
-  lifecycle wiring is completed.
+  `eink_tune` cleanup; scoped browser/KOReader waveform profiles are wired into
+  boot and browser lifecycle with automatic stock fallback.
 - **Safety / recovery:** make backups and `sync`; the boot hook keeps stock
   services running until KOReader is ready, falls back to stock UI in the same
   boot if KOReader is missing or fails to start, and uses one-shot
@@ -93,7 +92,7 @@ sources are stopped — do not remove them without understanding those effects.
 | On-demand X / KinAMP | `kinamp.sh` wrapper starts X via `/sbin/start x`, stops it on exit; KinAMP BT button patched to open `bt_menu.sh` picker; BT stack untouched by RAM saver | `docs/04-on-demand-x-and-kinamp.md`, `docs/05-bluetooth-picker.md` |
 | Bluetooth stereo | `audiomgrd` `0x5edc` (`mov r2,#2`), `libbluetooth.so` `0xdbfe8` (`num_channel=2`); stock SBC negotiation kept; verified L/R test tones | `docs/06-bluetooth-stereo.md`, `tools/patch_binaries.py` |
 | Navidrome | Streaming browser in `kinamp.koplugin` + `navidrome/`; config `/mnt/us/KinAMP/.navidrome.conf` is **not** in repo | `docs/09-navidrome.md` |
-| Chromium 112 browser | Ubuntu 18.04 armhf chroot at `/var/local/browser112`; source-built Chromium 112 with Y8 patch; launcher `/mnt/us/browser112/`; KOReader plugin Tools → Web browser; 8-bit Y8 Xorg with Skia `kGray_8`; bottom matchbox keyboard; return to KOReader; `eink_tune.so` LD_PRELOAD via x.conf clears hwtcon `update_flags`, uses A2 for large partial updates, runs periodic partial AUTO cleanup every 24 fast frames and idle/union full-panel GC16 `umode=1` cleanup; `chrome112.sh` suppresses restore-pages bubble; scoped waveform profiles (browser 7-frame zone-7 A2; KOReader 8-frame zone-7 A2 + zero-hold trims; stock fallback) generated under `/mnt/us/browser112/`, production still stock until browser/boot lifecycle wiring | `browser112/README.md`, `browser112/chromium-112-kindle-y8.patch`, `browser112/eink_tune.c`, `browser112/make_waveform_profiles.py`, `docs/12-browser-performance.md`, `docs/13-eink-panel-and-waveform.md` |
+| Chromium 112 browser | Ubuntu 18.04 armhf chroot at `/var/local/browser112`; source-built Chromium 112 with Y8 patch; launcher `/mnt/us/browser112/`; KOReader plugin Tools → Web browser; 8-bit Y8 Xorg with Skia `kGray_8`; bottom matchbox keyboard; return to KOReader; `eink_tune.so` LD_PRELOAD via x.conf clears hwtcon `update_flags`, uses A2 for large partial updates, runs periodic partial AUTO cleanup every 24 fast frames and idle/union full-panel GC16 `umode=1` cleanup; `chrome112.sh` suppresses restore-pages bubble; scoped waveform profiles (browser 7-frame zone-7 A2; KOReader 8-frame zone-7 A2 + zero-hold trims; stock fallback) are loaded through `waveform_profile.sh`: boot loads KOReader, browser launch swaps to browser and restores KOReader on exit, and stock modes/fallback load stock | `browser112/README.md`, `browser112/chromium-112-kindle-y8.patch`, `browser112/eink_tune.c`, `browser112/make_waveform_profiles.py`, `browser112/waveform_profile.sh`, `docs/12-browser-performance.md`, `docs/13-eink-panel-and-waveform.md` |
 
 ## 0.5 Binary patches at a glance (reference)
 

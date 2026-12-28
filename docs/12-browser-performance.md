@@ -317,11 +317,13 @@ for all ≥100k px.
   `EINK_TUNE_MIN_AREA=100000`, `EINK_TUNE_IDLE_WAVE=2`,
   `EINK_TUNE_IDLE_FULL=1`, `EINK_TUNE_IDLE_UMODE=1`; `x.conf` md5
   `b153c2b52fb93bbabc61e32845d98d04`; `chrome112.sh` md5
-  `3515cc3fb1b041ca7e26226fd20233fe` with restore-pages bubble fix. Production
-  waveform is still the stock `400_B158_HLD801_ED068KC5C6_TC`; optimized
-  profiles are staged under `/mnt/us/browser112/` (see
-  `docs/13-eink-panel-and-waveform.md` section 13.3) and not yet wired into
-  boot or `browser112.sh`.
+  `3515cc3fb1b041ca7e26226fd20233fe` with restore-pages bubble fix;
+  `browser112.sh` md5 `86ccead24ba71ec74e6ba04434d2850a`;
+  `waveform_profile.sh` md5 `e72d8a33f05895b97c3c40997b8af27e`. Scoped
+  waveform profiles are wired: normal boot loads `400_B158_koreader.bin.gz`,
+  browser launch loads `400_B158_browser.bin.gz` before X/Chromium and restores
+  KOReader on exit, and stock modes/fallback load `400_B158_stock.bin.gz` (see
+  `docs/13-eink-panel-and-waveform.md` section 13.3.1).
 - **Cleanup behavior:** active video periodic cleanup stays partial AUTO on the
   video rect every 24 fast frames; idle/union cleanup is one full-panel GC16
   `umode=1`, which clears paused-frame ghosting and tab-bar residue. Full-panel
@@ -340,11 +342,8 @@ for all ≥100k px.
 - **Full-width video 1232×924 at DSF=2:** Chromium ~9–9.5 fps (software
   compositing/raster bound); DSF=1 reaches ~11.85 fps at same physical pixels
   but needs UI scaling work.
-- **Next:** wire scoped waveform switching into `browser112.sh` (load
-  `400_B158_browser.bin.gz` before X/Chromium, restore
-  `400_B158_koreader.bin.gz` on exit; load KOReader profile at boot) with tests
-  for normal browser launch/restore popup, KOReader page turns, reboot/fallback
-  and zone 7↔8 drift. Optionally add background timer cleanup for browser-exit
+- **Next:** visual check of KOReader page turns with the 8-frame profile and
+  zone 7↔8 temperature drift; optional background timer cleanup for browser-exit
   residue; clean temporary test files after verification.
 - Source-level options open (require Chromium rebuild): Gray8/I420→Y direct
   video path, `use_thin_lto`/official build/PGO/`arm_use_thumb=false`; H.264/AAC

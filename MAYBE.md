@@ -6,11 +6,10 @@ before trying anything on the device.
 
 ## 1. Finish what's already staged (highest value, low risk)
 
-- **Wire scoped waveform profile switching** into the browser/KOReader lifecycle.
-  - Load `400_B158_browser.bin.gz` before X/Chromium, restore
-    `400_B158_koreader.bin.gz` on exit, fallback to stock on any failure.
-  - Test reboot fallback, KOReader page turns, and zone 7↔8 temperature drift.
-  - This is the obvious "last 10%" of the e-ink work.
+- **Scoped waveform profiles (done 2026-12-27):** lifecycle wiring and stock
+  fallback are active via `waveform_profile.sh`; see
+  `docs/13-eink-panel-and-waveform.md` section 13.3.1. Remaining: visual KOReader
+  page-turn and zone 7↔8 drift checks when cooler.
 - **Add verification scripts** for the full stack:
   - A single `tools/verify-device.sh` that checks MD5s, boot state, swap,
     daemons, display settings and profiles, instead of pasting commands from
