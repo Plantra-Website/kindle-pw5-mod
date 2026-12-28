@@ -316,7 +316,7 @@ for all ≥100k px.
   `a2aaefed8031405774d21b05c65d638d`) with `EINK_TUNE_WAVE_PARTIAL=6`,
   `EINK_TUNE_MIN_AREA=100000`, `EINK_TUNE_IDLE_WAVE=2`,
   `EINK_TUNE_IDLE_FULL=1`, `EINK_TUNE_IDLE_UMODE=1`; `x.conf` md5
-  `4229df03bfa3b225032787229f80e4ea`; `chrome112.sh` md5
+  `b153c2b52fb93bbabc61e32845d98d04`; `chrome112.sh` md5
   `3515cc3fb1b041ca7e26226fd20233fe` with restore-pages bubble fix. Production
   waveform is still the stock `400_B158_HLD801_ED068KC5C6_TC`; optimized
   profiles are staged under `/mnt/us/browser112/` (see
