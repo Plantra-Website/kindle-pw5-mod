@@ -105,6 +105,12 @@ Verify with `grep ' / ' /proc/mounts` — it should show `/dev/root` mounted `rw
 To restore stock read-only behavior see `docs/14-recovery-and-rollback.md`
 section 14.4.9.
 
+This is **not** done by `/etc/upstart/init.sh`: that file still has its stock
+2024-11-28 timestamp, and its `do_upstart`/`do_sysv` helpers only remount when
+`/proc/cmdline` contains an `upstart` or `sysv` boot token. This device's
+cmdline has neither, so `init.sh` just execs `/sbin/init.exe` and leaves the
+mount state alone.
+
 ## 1.3 Early KOReader hook, RAM saver and SSH
 
 ### 1.3.1 Boot hook: early KOReader hook + RAM saver + SSH
