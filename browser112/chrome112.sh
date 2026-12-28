@@ -28,6 +28,12 @@ DISPLAY=:0 /mnt/us/koreader/luajit /mnt/us/browser112/kb_toggle.lua >/tmp/kbtogg
 KBPID=$!
 sleep 1
 
+# Chromium is killed with SIGKILL when the session ends (no window close button on
+# the Kindle X setup), so its profile is left marked "Crashed" and the next
+# launch shows the "Restore pages?" bubble. Reset that flag before launch.
+PREF="$R/root/chrome-profile/Default/Preferences"
+[ -f "$PREF" ] && sed -i 's/"exit_type":"Crashed"/"exit_type":"Normal"/' "$PREF" 2>/dev/null
+
 URL="${BROWSER112_URL:-https://www.google.com}"
 chroot "$R" /bin/bash -c "export DISPLAY=:0 HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF-8 XDG_RUNTIME_DIR=/tmp; exec /usr/bin/chromium-browser \
   --test-type --no-sandbox --no-zygote --disable-gpu --disable-gpu-compositing --disable-dev-shm-usage \
@@ -36,7 +42,7 @@ chroot "$R" /bin/bash -c "export DISPLAY=:0 HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF
   --no-first-run --no-default-browser-check \
   --disable-background-networking --disable-component-update --disable-default-apps \
   --disable-sync --disable-extensions --disable-breakpad --disable-crash-reporter \
-  --disable-infobars --disable-notifications --disable-session-crashed-bubble \
+  --disable-infobars --disable-notifications --disable-session-crashed-bubble --hide-crash-restore-bubble \
   --disable-translate --disable-smooth-scrolling \
   --disable-lcd-text --disable-font-subpixel-positioning \
   --force-color-profile=generic-rgb --enable-low-end-device-mode \

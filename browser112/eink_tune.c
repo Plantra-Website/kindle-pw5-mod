@@ -86,6 +86,11 @@ static int clean_every = 24;       /* every Nth fast burst update uses clean_wav
 static int idle_clean = 1;         /* use clean_wave on first update after a pause */
 static int clean_wave = 257;       /* AUTO partial grayscale cleanup */
 static int union_idle = 1;         /* repaint last fast rect union on idle cleanup */
+static int clean_full = 0;         /* expand cleanup updates to full panel */
+static int clean_umode = -1;       /* override update_mode on cleanup (-1 = keep) */
+static int idle_wave = -1;         /* waveform for idle/union cleanup (-1 = clean_wave) */
+static int idle_full = -1;         /* full panel for idle/union cleanup (-1 = clean_full) */
+static int idle_umode = -1;        /* update_mode for idle/union cleanup (-1 = clean_umode) */
 static int panel_w = 1236, panel_h = 1648;
 static uint32_t fast_streak = 0;
 static int last_was_fast = 0;
@@ -223,6 +228,11 @@ static void trace_init(void) {
     if ((s = env_get2("EINK_TUNE_IDLE_CLEAN", "IOCTL_TRACE_IDLE_CLEAN"))) idle_clean = parse_int(s);
     if ((s = env_get2("EINK_TUNE_CLEAN_WAVE", "IOCTL_TRACE_CLEAN_WAVE"))) clean_wave = parse_int(s);
     if ((s = env_get2("EINK_TUNE_UNION_IDLE", "IOCTL_TRACE_UNION_IDLE"))) union_idle = parse_int(s);
+    if ((s = env_get2("EINK_TUNE_CLEAN_FULL", "IOCTL_TRACE_CLEAN_FULL"))) clean_full = parse_int(s);
+    if ((s = env_get2("EINK_TUNE_CLEAN_UMODE", "IOCTL_TRACE_CLEAN_UMODE"))) clean_umode = parse_int(s);
+    if ((s = env_get2("EINK_TUNE_IDLE_WAVE", "IOCTL_TRACE_IDLE_WAVE"))) idle_wave = parse_int(s);
+    if ((s = env_get2("EINK_TUNE_IDLE_FULL", "IOCTL_TRACE_IDLE_FULL"))) idle_full = parse_int(s);
+    if ((s = env_get2("EINK_TUNE_IDLE_UMODE", "IOCTL_TRACE_IDLE_UMODE"))) idle_umode = parse_int(s);
     if ((s = env_get2("EINK_TUNE_PANEL_W", "IOCTL_TRACE_PANEL_W"))) panel_w = parse_int(s);
     if ((s = env_get2("EINK_TUNE_PANEL_H", "IOCTL_TRACE_PANEL_H"))) panel_h = parse_int(s);
     if ((s = env_get2("EINK_TUNE_RESET_FLAGS", "IOCTL_TRACE_RESET_FLAGS"))) reset_flags_on_load = parse_int(s);
@@ -336,6 +346,20 @@ int trace_ioctl(int fd, unsigned long req, ...) {
             if (u->update_mode != 0) {
                 if (override_wave_full >= 0) u->waveform_mode = (uint32_t)override_wave_full;
                 last_was_fast = 0; fast_streak = 0;
+            }
+        }
+        if (cleaned) {
+            int is_idle = (tag[6] == 'i' || tag[6] == 'u'); /* clean-idle / clean-union */
+            int use_wave = (is_idle && idle_wave >= 0) ? idle_wave : -1;
+            int use_umode = (is_idle && idle_umode >= 0) ? idle_umode : clean_umode;
+            int use_full = (is_idle && idle_full >= 0) ? idle_full : clean_full;
+            if (use_wave >= 0) u->waveform_mode = (uint32_t)use_wave;
+            if (use_umode >= 0) u->update_mode = (uint32_t)use_umode;
+            if (use_full) {
+                u->update_region.top = 0;
+                u->update_region.left = 0;
+                u->update_region.width = (uint32_t)panel_w;
+                u->update_region.height = (uint32_t)panel_h;
             }
         }
         u->flags = (u->flags & flags_and) | flags_or;

@@ -87,6 +87,9 @@ Production config (`/mnt/us/browser112/eink_tune.so`):
 env LD_PRELOAD=/mnt/us/browser112/eink_tune.so
 env EINK_TUNE_WAVE_PARTIAL=6
 env EINK_TUNE_MIN_AREA=100000
+env EINK_TUNE_IDLE_WAVE=2
+env EINK_TUNE_IDLE_FULL=1
+env EINK_TUNE_IDLE_UMODE=1
 ```
 
 Behavior:
@@ -109,7 +112,17 @@ Behavior:
      the last fast rect.
    - `EINK_TUNE_CLEAN_EVERY=24`: every 24th update in a rapid burst is an AUTO
      grayscale cleanup frame; 0 disables periodic cleanup.
-   - `EINK_TUNE_CLEAN_WAVE=257`: cleanup waveform.
+   - `EINK_TUNE_CLEAN_WAVE=257`: periodic cleanup waveform (partial AUTO on
+     the damaged/video rect; non-flashing).
+   - `EINK_TUNE_CLEAN_FULL=0`, `EINK_TUNE_CLEAN_UMODE` — optional general
+     full-panel/update_mode overrides for cleanups.
+   - `EINK_TUNE_IDLE_WAVE=2`, `EINK_TUNE_IDLE_FULL=1`, `EINK_TUNE_IDLE_UMODE=1`
+     — production settings for idle/union cleanup (`clean-idle`/`clean-union`):
+     one full-panel GC16 full-update pass. Cleared paused video ghosting and tab
+     bar residue in one pass.
+   - **Do not** set periodic `clean-nth` to full-panel GC16: every-24 full-panel
+     GC16 during active video caused a black flash every ~3 s and made stacking
+     worse after each flash.
    - Cleanup runs on the next SEND/damage; there is no background timer (it
      would need a marker outside IGL's allocator and could race IGL's marker
      queue).
@@ -357,6 +370,34 @@ testing them (viscosity/retention risk); pushing to 6 frames, applying across
 all temp zones, and integrating with `eink_tune` (with easy rollback to the
 original blob) wait for the smart-cleanup check and further staged tests.
 
+## Browser video artifact diagnosis and cleanup policy
+
+During Chromium video tests, two visual issues were investigated independently
+of the waveform frame-count experiments:
+
+- **Stacked random-frame fragments** appeared during active A2 video. DU (`1`)
+  removed the stacked fragments but was slower; A2, AUTO and 9 fps-matched
+  video all still showed the moving-edge ghosting. Re-encoding a 15 s test clip
+  to a true 9 fps (`BadApple_9fps_test.webm`) made motion smoother but left the
+  edge artifact essentially unchanged.
+- **Static/current frame was correct:** a paused frame X root capture (`xwd`)
+  matched the decoded WebM frame at the paused time pixel-for-pixel (MSE 0.0;
+  220 unique grayscale values). Static test pages rendered all edges, corners
+  and grayscale bars correctly; only the tab bar had minor retention.
+- **Residual ghosting after pause** showed as faint 1px outlines/stacked edges.
+  A single full-panel GC16 with `update_mode=0` left residue; a following
+  full-panel GC16 with `update_mode=1` cleared the paused frame and tab bar
+  completely. Cleanup triggered as final idle/union update with `wave=2`,
+  `update_mode=1` and the full-panel rect gave a perfect paused frame/tab bar.
+- **Rejected:** full-panel GC16 every 24 fast frames during active video — it
+  flashed black every ~3 s and the next A2 frames stacked worse after each
+  flash. Production therefore keeps periodic `clean-nth` as partial AUTO on the
+  video rect and uses full-panel GC16 `umode=1` only on idle/union cleanup.
+- **Restore-pages popup:** `chrome112.sh` now adds
+  `--hide-crash-restore-bubble` and resets `profile.exit_type` from `Crashed`
+  to `Normal` in the profile Preferences before launch (Chromium is normally
+  killed with SIGKILL on this X setup).
+
 ## Video benchmark results
 
 Source: full 3:39 Bad Apple; test clip badapple WebM, 616×462, 60 fps VP8/Vorbis.
@@ -472,6 +513,12 @@ for all ≥100k px.
 - Full-width video 1232×924 at DSF=2: Chromium ~9–9.5 fps (software
   compositing/raster bound); panel A2 ~4–5 updates/s in those runs; DSF=1
   reaches ~11.85 fps at same physical pixels but needs UI scaling work.
+- **Video artifact policy:** active A2 video has moving-edge ghosting that is
+  independent of waveform length, refresh mode (A2/AUTO/DU) and 9 fps matching;
+  DU removes stacked random-frame fragments but is slower. Full-panel GC16
+  (`umode=1`) on idle/union clears paused-frame and tab-bar residue; no
+  background timer yet, so exit/stop residue without a following damage update
+  may still remain until the next interaction or cleanup.
 - Source-level options still open (require Chromium rebuild): Gray8/I420→Y
   direct video path, `use_thin_lto`/official build/PGO/`arm_use_thumb=false`.
 - H.264/AAC MP4 support requires rebuild with `proprietary_codecs=true`,
@@ -482,6 +529,7 @@ for all ≥100k px.
 - Test media lives at `/mnt/us/videos/`:
   `BadApple_full_960x720_60fps_H264_AAC.mp4`,
   `BadApple_full_616x462_30fps_VP8_Vorbis.webm`, and `player.html`.
+  Temporary 9 fps test clip: `BadApple_9fps_test.webm`.
 - Custom waveform experiments: A2 10→9 (~131 ms), 10→8 (~122 ms) and 10→7
   (~108 ms) short-burst checks were visually clean. Baseline 7-frame 1/2/5-min
   stress tests showed temporary retention clearing with extra GC16 passes; the

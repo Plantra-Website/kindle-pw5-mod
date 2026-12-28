@@ -19,7 +19,10 @@ to render Skia in `kGray_8`.
   (Chromium 112), starts `matchbox-keyboard --daemon`, launches the floating
   `KB` toggle button (`kb_toggle.lua`), launches Chromium with a 2x scale in a
   618×824 window at 0,0, and keeps its X title on the `com.lab126.browser`
-  application layer.
+  application layer. Also suppresses the "Restore pages?" bubble after the
+  usual SIGKILL exit: `--hide-crash-restore-bubble` plus resetting
+  `profile.exit_type` from `Crashed` to `Normal` in the profile Preferences
+  before launch.
 - `kb_toggle.lua` — small host-GTK2 floating `KB` button (bottom-right, just
   above the keyboard) that sends `_MB_IM_INVOKER_COMMAND` Toggle to the
   matchbox-keyboard daemon, letting you hide/show the on-screen keyboard. Also
@@ -44,6 +47,9 @@ to render Skia in `kGray_8`.
   env LD_PRELOAD=/mnt/us/browser112/eink_tune.so
   env EINK_TUNE_WAVE_PARTIAL=6
   env EINK_TUNE_MIN_AREA=100000
+  env EINK_TUNE_IDLE_WAVE=2
+  env EINK_TUNE_IDLE_FULL=1
+  env EINK_TUNE_IDLE_UMODE=1
   ```
 
   Set `EINK_TUNE_WAVE_PARTIAL=1` for DU (~210 ms grayscale) or leave it unset
@@ -60,7 +66,16 @@ to render Skia in `kGray_8`.
     caused cleanup to self-sustain.
   - `EINK_TUNE_CLEAN_EVERY=24` — every 24th update in a rapid burst uses AUTO
     as a grayscale cleanup frame; 0 disables periodic cleanup.
-  - `EINK_TUNE_CLEAN_WAVE=257` — cleanup waveform (AUTO partial).
+  - `EINK_TUNE_CLEAN_WAVE=257` — periodic cleanup waveform (AUTO partial;
+    stays on the damaged/video rect so it does not flash the whole panel).
+  - `EINK_TUNE_CLEAN_FULL=0`, `EINK_TUNE_CLEAN_UMODE` — optional general
+    expansion of any cleanup to full panel and/or update_mode override.
+  - `EINK_TUNE_IDLE_WAVE=2`, `EINK_TUNE_IDLE_FULL=1`, `EINK_TUNE_IDLE_UMODE=1`
+    — production settings for `clean-idle`/`clean-union`: one full-panel GC16
+    full-update pass after a pause/burst end. Verified to clear paused video
+    ghosting and tab-bar residue in one pass. **Do not** apply this full-panel
+    GC16 to every-24 periodic cleanup during active video: it produced a
+    visible black flash every ~3 s and worse frame stacking afterwards.
   - Cleanup is triggered on the next `SEND_UPDATE_MTK`/damage; there is no
     background timer (a timer would need its own marker and would race IGL's
     marker queue).
