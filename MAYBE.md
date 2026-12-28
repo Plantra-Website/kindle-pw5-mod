@@ -11,12 +11,6 @@ before trying anything on the device.
     scoped waveform profiles when the panel is cooler.
   - Tap the interactive Reboot/Power off menu entries once on the device; the
     shutdown-marker hook path is verified with a synthetic marker.
-- **Verification scripts (done 2026-12-27):** `tools/verify-device.sh` checks
-  MD5s, boot/fallback state, rootfs, swap, daemons, display settings and active
-  waveform; `tools/patch_binaries.py` now supports `--verify` and `--dry-run`.
-- **One-command reproducibility (done 2026-12-27):** `tools/apply-device.sh`
-  applies `device/` files and binary patches over SSH with backup prompts,
-  rootfs-rw handling and MD5 checks before/after upload (`--dry-run` supported).
 
 ## 2. Everyday reading / sleep / power
 
