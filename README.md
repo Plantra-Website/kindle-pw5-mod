@@ -47,7 +47,13 @@ and keep backups on `/mnt/us` or `/var/local`.
 | Stereo audio (A2DP) | `libbluetooth.so` at `0xdbfe8` (`num_channel=1` → `2`) | Fixes root cause: PCM feeding told the SBC upsampler it was mono; L/R now preserved. Stock SBC negotiation is kept so both WH-CH720N (Stereo) and JBL Charge 5 (Joint Stereo) work |
 | Navidrome streaming | `kinamp.koplugin/kinamp_navidrome*.lua`, patched `kinamp_backend.lua`/`kinamp_player.lua`/`main.lua` | Browse/stream albums, playlists, random songs and search from Navidrome over HTTP(S) through KinAMP-minimal; config in `/mnt/us/KinAMP/.navidrome.conf` (not in repo) |
 | Sleep / auto-suspend | `/usr/bin/powerd` at `0x14888` (`mov r0,#1; bx lr`), `settings.reader.lua` (`auto_suspend_timeout_seconds = 600`) | powerd's boot-splash/framework-ready check no longer blocks the power button when the Amazon framework is stopped; Exit → Sleep, auto-suspend and power-button wake work |
-| Chromium 112 browser | `browser112/` launcher + KOReader plugin; `ui/base/x/x11_util.cc` Y8 source patch; `browser112/eink_tune.c`; `browser112/make_waveform_profiles.py` | Launches armhf Chromium 112 on the on-demand 8-bit Y8 X session from KOReader Tools → Web browser, with bottom matchbox keyboard and return to KOReader. `eink_tune.so` (LD_PRELOAD via x.conf) clears hwtcon `update_flags`, forces A2 for large partial updates, runs non-flashing partial AUTO cleanup every 24 fast frames and one full-panel GC16 `umode=1` on idle/union (clears paused-frame/tab-bar residue). `chrome112.sh` suppresses the "Restore pages?" bubble. Scoped waveform profiles generated for browser (7-frame zone-7 A2) and KOReader (8-frame zone-7 A2 + zero-hold trims) with stock fallback; production still stock until lifecycle switching is wired |
+| Chromium 112 browser | `browser112/` launcher + KOReader plugin; Y8 source patch; `eink_tune.c`; waveform profile generator | Armhf Chromium 112 on the on-demand Y8 X session; refresh cleanup, restore-pages bubble fix, scoped waveform profiles staged — see below and `docs/12-browser-performance.md` / `docs/13-eink-panel-and-waveform.md` |
+
+### Browser / e-ink notes
+
+- Chromium 112 browser path, `eink_tune` cleanup policy, video artifact findings and benchmarks: `docs/12-browser-performance.md`.
+- Panel timing, hwtcon probes, waveform format/stress results and scoped profiles: `docs/13-eink-panel-and-waveform.md`.
+- Production still uses the stock waveform; browser (7-frame zone-7 A2) and KOReader (8-frame zone-7 A2 + zero-hold trims) profile files are uploaded under `/mnt/us/browser112/`, reload-tested and awaiting lifecycle wiring.
 
 ## Repo map
 
@@ -61,13 +67,13 @@ docs/04-on-demand-x-and-kinamp.md      manual_x, kinamp.sh wrapper, KinAMP binar
 docs/05-bluetooth-picker.md            bt_menu.lua/sh GTK picker details
 docs/06-bluetooth-stereo.md            root cause, offsets, verification, test tones
 docs/07-verification.md                device verification checklist
-docs/14-recovery-and-rollback.md       files changed, backup list, restore commands
-docs/08-investigation-log.md           dead ends / lessons learned
+docs/08-investigation-log.md           historical dead ends / lessons learned
 docs/09-navidrome.md                   Navidrome/Subsonic streaming browser in the KinAMP plugin
 docs/10-sleep-and-powerd.md            powerd pbisplash fix, suspend/resume verification, auto-suspend/RTC notes
 docs/11-memory-and-swap.md             zram 512 MiB swap, inspection, resizing, Chromium memory flags, no-disk-swap notes
 docs/12-browser-performance.md         browser/video performance, damage/paint path, eink_tune cleanup, browser artifact findings
 docs/13-eink-panel-and-waveform.md     panel timing, hwtcon probes, waveform format, stress results, scoped profiles
+docs/14-recovery-and-rollback.md       files changed, backup list, restore commands
 docs/legacy_boot_timeline_sample.txt   one old boot trace kept for reference
 
 LICENSE                                GNU GPL v3.0-or-later for this repo's original content
@@ -139,7 +145,7 @@ Thumb call sequence are easier to get right that way.
   `MemAvailable` in the original idle snapshot (~350–370 MB observed later).
 - **Swap**: `/proc/swaps` shows `/dev/zram0` 512 MiB (`524284` kB), `lzo`,
   swappiness 60, 0 used at idle; no disk swap configured (but direct VFAT swap
-  file on `/mnt/base-us` is supported by this kernel — see `docs/11`).
+  file on `/mnt/base-us` is supported by this kernel — see `docs/11-memory-and-swap.md`).
 - **SSH**: `ssh -p 22 root@<kindle-ip>` works early, no banner noise.
 - **KOReader**: Home = History cover grid ("Home / Recently read"), top-right
   corner tap opens Quick settings, sysfs frontlight slider persists to

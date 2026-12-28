@@ -3,7 +3,7 @@
 ## X only when asked
 
 `/etc/upstart/x.conf` starts on the custom event `manual_x` instead of
-`x_should_start` (see `01-fast-boot-and-ssh.md`):
+`x_should_start` (see `docs/01-fast-boot-and-ssh.md`):
 
 ```sh
 /sbin/start x     # start lxinit/blanket/Xorg/awesome on DISPLAY=:0
@@ -134,4 +134,4 @@ L:A_N:application_PC:T_ID:com.kbarni.kinamp
 Kindle's `awesome` only manages/raises windows whose title matches the `L:`
 layer convention. Without the `L:` prefix a window is hidden and blanket's
 white background covers the app. This is also why the Bluetooth picker window
-must use `L:D_N:dialog_ID:com.kbarni.kinamp.bt` (see `05-bluetooth-picker.md`).
+must use `L:D_N:dialog_ID:com.kbarni.kinamp.bt` (see `docs/05-bluetooth-picker.md`).

@@ -16,8 +16,8 @@ not contain Amazon firmware, the jailbreak, credentials or books.
 | Network | Wi-Fi DHCP address (use `<kindle-ip>` in examples; IP can change); SSH on default TCP port 22 (older revisions used `3344`) |
 | KOReader | `v2026.07.1` at `/mnt/us/koreader` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09` on 2026-12-26 per `version.log`; `2-kindle-*` patches preserved) |
 | Rootfs | Read-only by default; run `mntroot rw` before editing `/etc`, `/usr`, `/var/local`; `sync` before reboot |
-| Storage | `/dev/root` ext3 ~97% full (~16 MB free); `/mnt/us` `fuse.fsp` ~25 GB free; `/var/local` kept mostly free (~70 MB used / ~853 MB free after moving browser chroot) |
-| Browser chroot | `/var/local/browser112` is a mountpoint for a 1 GiB ext4 loop image at `/mnt/us/browser112.img` (mounted at boot by `koreader.conf`), freeing `/var/local` for rootfs-needed files. After removing apt caches, the leftover `.deb` and old test profiles it uses ~208 MB used / 720 MB free (main `chrome-profile` kept) |
+| Storage | `/dev/root` ext3 ~97% full (~16 MB free); `/mnt/us` `fuse.fsp` ~25 GB free; `/var/local` ~70 MB used / ~853 MB free, 8% used (measured 2026-12-27) |
+| Browser chroot | `/var/local/browser112` is a mountpoint for a 1 GiB ext4 loop image at `/mnt/us/browser112.img` (mounted at boot by `koreader.conf`), freeing `/var/local` for rootfs-needed files. Chroot image uses ~366 MB / ~562 MB free, 39% used (measured 2026-12-27; main `chrome-profile` kept) |
 | `device/` tree | Exact copies of edited files; `device/etc/upstart/koreader.conf` → `/etc/upstart/koreader.conf`; `settings.reader.lua` has `device_id` redacted |
 
 The device is intentionally **framework-less**: no Amazon home/X at boot, early
@@ -29,14 +29,14 @@ sources are stopped — do not remove them without understanding those effects.
 
 | Area | What is on the device | Where documented |
 |---|---|---|
-| Fast boot / splash | `/etc/upstart/splash` stubs suppress the boot splash bar only; `x.conf` is `start on manual_x`; jobman disabled; motd empty | `docs/01`, `device/etc/upstart/*` |
-| Early hook / RAM saver / SSH | `/etc/upstart/koreader.conf`: 512 MiB zram swap, iptables 22, dropbear keep-alive loop, framework/bloat stop loop (keeps Bluetooth daemons), runs `koreader.sh` | `docs/01`, `docs/11` |
-| KOReader UX | History = Home, Kindle-like Quick settings, sysfs frontlight, Exit → Power off (FBInk clear) / Reboot patches; `auto_suspend_timeout_seconds = 600`, `screensaver_type = "readingprogress"` | `docs/02`, `docs/03`, `device/mnt/us/koreader/patches/` |
-| Sleep / auto-suspend | `/usr/bin/powerd` patched at `0x14888` (`mov r0,#1; bx lr`) to skip the `pbisplash` framework check. Manual Exit → Sleep and auto-suspend both work; short power press wakes with frontlight/Wi-Fi/BT intact | `docs/10` |
-| Memory / swap | `/dev/zram0` 512 MiB compressed RAM swap (`lzo`), swappiness 60, no disk swap; created by the early hook before KOReader | `docs/11` |
-| On-demand X / KinAMP | `kinamp.sh` wrapper starts X via `/sbin/start x`, stops it on exit; KinAMP BT button patched to open `bt_menu.sh` picker; BT stack untouched by RAM saver | `docs/04`, `docs/05` |
-| Bluetooth stereo | `audiomgrd` `0x5edc` (`mov r2,#2`), `libbluetooth.so` `0xdbfe8` (`num_channel=2`); stock SBC negotiation kept; verified L/R test tones | `docs/06`, `tools/patch_binaries.py` |
-| Navidrome | Streaming browser in `kinamp.koplugin` + `navidrome/`; config `/mnt/us/KinAMP/.navidrome.conf` is **not** in repo | `docs/09` |
+| Fast boot / splash | `/etc/upstart/splash` stubs suppress the boot splash bar only; `x.conf` is `start on manual_x`; jobman disabled; motd empty | `docs/01-fast-boot-and-ssh.md`, `device/etc/upstart/*` |
+| Early hook / RAM saver / SSH | `/etc/upstart/koreader.conf`: 512 MiB zram swap, iptables 22, dropbear keep-alive loop, framework/bloat stop loop (keeps Bluetooth daemons), runs `koreader.sh` | `docs/01-fast-boot-and-ssh.md`, `docs/11-memory-and-swap.md` |
+| KOReader UX | History = Home, Kindle-like Quick settings, sysfs frontlight, Exit → Power off (FBInk clear) / Reboot patches; `auto_suspend_timeout_seconds = 600`, `screensaver_type = "readingprogress"` | `docs/02-koreader-ux.md`, `docs/03-frontlight-poweroff.md`, `device/mnt/us/koreader/patches/` |
+| Sleep / auto-suspend | `/usr/bin/powerd` patched at `0x14888` (`mov r0,#1; bx lr`) to skip the `pbisplash` framework check. Manual Exit → Sleep and auto-suspend both work; short power press wakes with frontlight/Wi-Fi/BT intact | `docs/10-sleep-and-powerd.md` |
+| Memory / swap | `/dev/zram0` 512 MiB compressed RAM swap (`lzo`), swappiness 60, no disk swap; created by the early hook before KOReader | `docs/11-memory-and-swap.md` |
+| On-demand X / KinAMP | `kinamp.sh` wrapper starts X via `/sbin/start x`, stops it on exit; KinAMP BT button patched to open `bt_menu.sh` picker; BT stack untouched by RAM saver | `docs/04-on-demand-x-and-kinamp.md`, `docs/05-bluetooth-picker.md` |
+| Bluetooth stereo | `audiomgrd` `0x5edc` (`mov r2,#2`), `libbluetooth.so` `0xdbfe8` (`num_channel=2`); stock SBC negotiation kept; verified L/R test tones | `docs/06-bluetooth-stereo.md`, `tools/patch_binaries.py` |
+| Navidrome | Streaming browser in `kinamp.koplugin` + `navidrome/`; config `/mnt/us/KinAMP/.navidrome.conf` is **not** in repo | `docs/09-navidrome.md` |
 | Chromium 112 browser | Ubuntu 18.04 armhf chroot at `/var/local/browser112`; source-built Chromium 112 with Y8 patch; launcher `/mnt/us/browser112/`; KOReader plugin Tools → Web browser; 8-bit Y8 Xorg with Skia `kGray_8`; bottom matchbox keyboard; return to KOReader; `eink_tune.so` LD_PRELOAD via x.conf clears hwtcon `update_flags`, uses A2 for large partial updates, runs periodic partial AUTO cleanup every 24 fast frames and idle/union full-panel GC16 `umode=1` cleanup; `chrome112.sh` suppresses restore-pages bubble; scoped waveform profiles (browser 7-frame zone-7 A2; KOReader 8-frame zone-7 A2 + zero-hold trims; stock fallback) generated under `/mnt/us/browser112/`, production still stock until browser/boot lifecycle wiring | `browser112/README.md`, `browser112/chromium-112-kindle-y8.patch`, `browser112/eink_tune.c`, `browser112/make_waveform_profiles.py`, `docs/12-browser-performance.md`, `docs/13-eink-panel-and-waveform.md` |
 
 ## Binary patches at a glance
@@ -52,9 +52,9 @@ All stock/patched MD5s are checked by `tools/patch_binaries.py`:
 | `/var/local/browser112/usr/lib/chromium-browser/chromium-browser` | stock Ubuntu payload backup `/mnt/us/backups/chromium-browser.112.orig` | source-built Chromium 112.0.5615.49 (Y8 patch built in) | `chromium-112-kindle-y8.patch`; old binary patch was offset `0x3ff3c32` (`movs r0,#0` → `movs r0,#12` = `kGray_8`) |
 
 Stock backups on device: `/mnt/us/backups/powerd.orig`,
-`/mnt/us/backups/chromium-browser.112.orig`; Bluetooth backups
-`/mnt/us/audiomgrd.orig`, `/mnt/us/libbluetooth.so.orig`,
-`/mnt/us/KinAMP/KinAMP.bak-bt`, and `/var/local/koreader-ux-backup/`.
+`/mnt/us/backups/chromium-browser.112.orig`, `/mnt/us/KinAMP/KinAMP.bak-bt`;
+Bluetooth stock backups are under `/var/local/koreader-ux-backup/`
+(`audiomgrd.orig`, `libbluetooth.so.orig`).
 
 ## Hard-won gotchas (read before changing anything)
 
@@ -85,7 +85,7 @@ Stock backups on device: `/mnt/us/backups/powerd.orig`,
 7. **Swap:** zram is the default. `/mnt/us` (`fuse.fsp`) rejects `swapon`
    with `EINVAL`, but `/mnt/base-us` is VFAT (`/dev/loop/0`) and **does** accept
    a direct swap file on this kernel (`4.9.77`, verified 16 MiB `swapon` rc=0,
-   priority -2, below zram -1). Optional disk swap is documented in `docs/11`
+   priority -2, below zram -1). Optional disk swap is documented in `docs/11-memory-and-swap.md`
    but not enabled by default (slow flash writes/wear). `/dev/root` and
    `/var/local` have very little free space. Never `swapoff` with Chromium
    running under memory pressure.
@@ -127,6 +127,15 @@ matching the table above; settings `auto_suspend_timeout_seconds = 600`,
 
 ## Documentation map
 
+**Reading path:** System (`docs/01-fast-boot-and-ssh.md`,
+`docs/10-sleep-and-powerd.md`, `docs/11-memory-and-swap.md`) -> UI
+(`docs/02-koreader-ux.md`, `docs/03-frontlight-poweroff.md`) -> KinAMP/audio
+(`docs/04-on-demand-x-and-kinamp.md`, `docs/05-bluetooth-picker.md`,
+`docs/06-bluetooth-stereo.md`, `docs/09-navidrome.md`) -> browser/e-ink
+(`docs/12-browser-performance.md`, `docs/13-eink-panel-and-waveform.md`) ->
+verification/recovery/history (`docs/07-verification.md`,
+`docs/14-recovery-and-rollback.md`, `docs/08-investigation-log.md`).
+
 - `docs/00-ai-handoff.md` — this file
 - `docs/01-fast-boot-and-ssh.md` — boot chain, early hook, zram hook, SSH/motd
 - `docs/02-koreader-ux.md` — Home/History, Quick settings, settings/gestures
@@ -142,6 +151,7 @@ matching the table above; settings `auto_suspend_timeout_seconds = 600`,
 - `docs/12-browser-performance.md` — Chromium browser/video performance, cleanup policy and integration next steps
 - `docs/13-eink-panel-and-waveform.md` — panel timing, hwtcon probes, waveform format/stress/profiles
 - `docs/14-recovery-and-rollback.md` — files changed, backups, restore/rollback commands
+- `docs/legacy_boot_timeline_sample.txt` — one old boot trace kept for reference
 - `README.md` — summary table, repo map, patch recipes
 - `LICENSE` — GNU GPL v3.0-or-later for this repo's original content
 - `ATTRIBUTION.md` + `LICENSES/` — KinAMP (GPL-3.0), KOReader (AGPL-3.0),

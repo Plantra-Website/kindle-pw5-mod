@@ -102,8 +102,11 @@ looks the way it does.
 - Traced the `num_channel=1` back to `btif_a2dp_setup_codec` (`0xdbf94`):
   `0xdbfe8: mov r3,#1; strh r3,[r11,#-88]` (local codec/PCM info struct at
   offset +4 = num_channel). Changed `mov r3,#1` to `mov r3,#2`
-  (`0130a0e3` -> `0230a0e3`), keeping the SBC Stereo mode patch. Final md5
-  `57a97331bccddd3f78bc35408207c492` (`stereo3`).
+  (`0130a0e3` -> `0230a0e3`). That intermediate two-patch build had md5
+  `57a97331bccddd3f78bc35408207c492` (backed up as
+  `libbluetooth.so.stereo3-numch2`). The final build reverts the optional SBC
+  mode force and keeps only `0xdbfe8`; final md5
+  `54bc2242507b184920c31b714af77e74` (see `docs/06-bluetooth-stereo.md`).
 - After fixing `num_channel=2`, runtime showed PCM feeding 48 kHz/2ch/16-bit and
   SBC channels=2/mode=2. Listening test confirmed left-only tone only in the left
   ear (and right-only in right ear) — "it works :D".

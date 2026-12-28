@@ -17,17 +17,15 @@ browser-independent e-ink/waveform work. Browser-specific rendering, the
   pulse counts and waveform durations, so stress/probe runs must record
   start/end temperature zones.
 
-## Measured panel timing
-
-All with `update_flags` cleared. `SEND` submit time is typically 0.1–5 ms
-(worst observed ~22 ms); the wait is waveform completion.
-
 ## Isolated `/dev/fb0` probe (no X/IGL) — current kernel floor
 
 A standalone static ARM binary submits `MXCFB_SEND_UPDATE_MTK` directly and
 waits on `WAIT_FOR_ANY_UPDATE_COMPLETE`. It was run with KOReader/X stopped,
 `update_flags = 0x80000000`, update scheme 1 (queue) or 2 (queue+merge), and
 framebuffer pixels changed between updates so each update is a real transition.
+All measurements below were taken with `update_flags` cleared; `SEND` submit
+time is typically 0.1–5 ms (worst observed ~22 ms), and the wait is waveform
+completion.
 
 | Waveform (partial, `umode=0`) | Changed content completion | Notes |
 |---|---:|---|
@@ -116,13 +114,8 @@ Parsed from `hwtcon_v2.ko` (`wf_lut_waveform_table_init` /
 - A2 zone-7 frames 0–8 are identical active drive frames (16×16 LUT = 250 zeros,
   three 1s and three 32s); frame 9 is all-zero. So 10→9 removes only the trailing
   zero phase (no drive change), while 10→8 / 10→7 remove one/two active pulses.
-- The active `400_B158_HLD801_ED068KC5C6_TC.bin.gz` blob (148,507 bytes gzip,
-  1,702,336 bytes uncompressed) was copied **read-only** from
-  `/mnt/wfm/waveform_to_use/` on `/dev/mmcblk0p2` (4 MB vfat); `/mnt/wfm` was
-  unmounted and never modified. `/data/init_bin/wf_lut.gz` is a generic
-  `400_B010...` LUT, not the active panel blob. Waveform reloads use
-  `echo "reload <path>" > /proc/hwtcon/cmd`; reload is accepted and logged by
-  the kernel (`reload waveform file ... done`).
+- Waveform reloads use `echo "reload <path>" > /proc/hwtcon/cmd`; reload is
+  accepted and logged by the kernel (`reload waveform file ... done`).
 
 Measured zone-7 A2 timing for changed/full-screen updates:
 

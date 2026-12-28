@@ -53,8 +53,9 @@ Why it is **not enabled by default**:
   permission layer, and the swap file will be visible in the user store.
 - **VFAT permissions:** `chmod 600` is not really enforced on VFAT; this is a
   single-user root device, but be aware swap may contain memory contents.
-- `/dev/root` (ext3) has only ~16 MB free and `/var/local` ~47 MB free on this
-  unit (97% / 95% full); a rootfs swap file is not worth it. Repartitioning
+- `/dev/root` (ext3) has only ~16 MB free and `/var/local` is ~70 MB used /
+  ~853 MB free (8% used; measured 2026-12-27); a rootfs swap file is not worth
+  it. Repartitioning
   eMMC for a dedicated swap partition would destroy/resize the user partition
   and is not recommended.
 
@@ -201,8 +202,10 @@ Warnings:
 - `--js-flags='--max-old-space-size=128'` — caps the V8 heap.
 - `--disable-gpu` / `--disable-gpu-compositing` — software rendering for the
   8-bit Y8 Xorg visual.
-- `--user-data-dir=/root/chrome-profile` inside the chroot (on `/var/local`),
-  with downloads symlinked to `/mnt/us/documents/Downloads`.
+- `--user-data-dir=/root/chrome-profile` inside the chroot loop image mounted
+  at `/var/local/browser112` (not rootfs `/var/local`; moving it to rootfs was
+  tested and reverted), with downloads symlinked to
+  `/mnt/us/documents/Downloads`.
 
 If Chromium gets killed or freezes while loading heavy pages: check
 `free -m`, `/proc/swaps`, `dmesg`/`/var/log/messages` for OOM, then consider

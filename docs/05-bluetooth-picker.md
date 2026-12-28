@@ -6,7 +6,7 @@ the stopped `com.lab126.pillow` pairing wizard. Files live in `/mnt/us/KinAMP/`:
 - `bt_menu.sh`
 - `bt_menu.lua`
 - `KinAMP` patched to call `system("sh /mnt/us/KinAMP/bt_menu.sh ...")` (see
-  `04-on-demand-x-and-kinamp.md`)
+  `docs/04-on-demand-x-and-kinamp.md`)
 
 ## `bt_menu.sh`
 
@@ -117,6 +117,20 @@ lipc-get-prop -i com.lab126.btfd BTstate
 Devices paired during testing: WH-CH720N, JBL Charge 5, MPOW-059
 (auto-reconnect may try one of the others first; repeat Connect or turn BT
 off/on if needed).
+
+## Bluetooth device switching behavior
+
+KinAMP/KOReader Bluetooth connection handling on FW 5.17.1.0.3:
+
+- `kinamp_bt.lua` `armKeepalive` leaves an already-on radio and active link
+  alone instead of power-cycling it (btfd has no `ensureBTconnection` property;
+  `BTenable 0:1` did not reach state 0).
+- `kinamp_bt.lua` / `bt_menu.lua`: btfd refuses to connect a second A2DP device
+  while another is connected, so Connect first disconnects any other connected
+  device, waits, then sends `Connect <MAC>`.
+- Verified: disconnect WH-CH720N -> Connect JBL Charge 5 -> `BTstate=2`,
+  `BTconnectedDevName=JBL Charge 5`, `bt_a2dp_hw:start_audio_datapath` and
+  `BTIF_MEDIA_START_AA_TX` logged, stream playing.
 
 ## Caveats
 

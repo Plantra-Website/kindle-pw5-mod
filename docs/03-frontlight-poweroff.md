@@ -16,7 +16,8 @@ The patch makes **sysfs the source of truth**:
 | Max brightness | `.../fp9966-bl1/max_brightness` |
 | Max warmth | `.../fp9966-bl0/max_brightness` |
 
-What it overrides on `device/kindle/powerd` (`KindlePowerD`):
+What it overrides in `device/mnt/us/koreader/patches/2-kindle-frontlight-sysfs.lua`
+(`KindlePowerD`):
 
 - `frontlightIntensityHW()` — reads the **actual sysfs brightness** and converts
   it to KOReader's native `fl_intensity` range using the sysfs `max_brightness`

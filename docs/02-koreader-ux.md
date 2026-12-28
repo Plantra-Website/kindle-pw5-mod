@@ -7,7 +7,7 @@ kept), installed at `/mnt/us/koreader`. User patches live in
 Remove or rename a `.lua` file there to disable it.
 
 The frontlight, poweroff and sleep patches are described in
-`03-frontlight-poweroff.md` and `10-sleep-and-powerd.md`.
+`docs/03-frontlight-poweroff.md` and `docs/10-sleep-and-powerd.md`.
 
 ## Patches
 
@@ -57,11 +57,11 @@ Panel contents (based on KOReader's `frontlightwidget.lua` v2024.11):
 
 ### `2-kindle-frontlight-sysfs.lua`
 
-See `03-frontlight-poweroff.md`.
+See `docs/03-frontlight-poweroff.md`.
 
 ### `2-kindle-exit-reboot.lua`
 
-See `03-frontlight-poweroff.md`.
+See `docs/03-frontlight-poweroff.md`.
 
 ## `settings.reader.lua`
 
@@ -83,7 +83,7 @@ in the repo copy). Relevant changes from the stock/earlier config:
 | `footer.book_time_to_read` / `pages_left` | `false` | Cleaner footer |
 | `footer.order` | off, page_progress, percentage, chapter_time_to_read, time, battery | Custom footer order |
 | `cre_header_*` (author/battery/chapter/clock/page/title) | `0` | Hide CRE running headers |
-| `auto_suspend_timeout_seconds` | `600` | Auto-suspend after 10 minutes idle. Requires the patched `powerd` (see `10-sleep-and-powerd.md`); Exit → Sleep uses the same verified suspend path. |
+| `auto_suspend_timeout_seconds` | `600` | Auto-suspend after 10 minutes idle. Requires the patched `powerd` (see `docs/10-sleep-and-powerd.md`); Exit → Sleep uses the same verified suspend path. |
 | `screensaver_type` | `"readingprogress"` | Sensible sleep screen |
 | `SSH_autostart` / `SSH_port` | `false` / `3333` | KOReader's SSH plugin off; our dropbear is on 22 |
 
@@ -127,6 +127,7 @@ Earlier experiments added `"terminal"` to the top of the Tools menu in
 not used in the final workflow; those edits are harmless but can be reverted if
 you want the stock Tools menu order.
 
-The KOReader plugin `/mnt/us/koreader/plugins/kinamp.koplugin/` (floating
-background KinAMP player / Bluetooth submenu) was already present on the device
-and is not part of these edits.
+The base KOReader plugin `/mnt/us/koreader/plugins/kinamp.koplugin/` (floating
+background KinAMP player / Bluetooth submenu) pre-existed; its Navidrome
+additions and related modifications are documented in
+`docs/09-navidrome.md`.

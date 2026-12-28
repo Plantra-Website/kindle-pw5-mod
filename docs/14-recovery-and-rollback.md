@@ -5,11 +5,11 @@
 Rootfs (`mntroot rw` needed):
 
 - `/etc/upstart/koreader.conf` — early hook, dropbear 22, iptables, RAM saver
-- `/etc/upstart/x.conf` — `start on manual_x`
+- `/etc/upstart/x.conf` — `start on manual_x`; `eink_tune` preload + cleanup env
 - `/etc/upstart/system_setup_after_shpm.conf` — added `start on started system_setup`
 - `/etc/upstart/jobman_recovery.conf` → `.disabled`
 - `/etc/upstart/koreader-ssh.conf` / `koreader-sshd.conf` → `.disabled`
-- `/etc/upstart/splash` — splashed functions stubbed
+- `/etc/upstart/splash` — splash functions stubbed
 - `/etc/profile` — TERM/TERMINFO tweak (optional)
 - `/var/local/system/motd` (via `/etc/motd` symlink) — emptied
 - `/usr/bin/audiomgrd` — `0x5edc` 2-channel patch
@@ -48,17 +48,19 @@ User store (`/mnt/us`, always writable):
 | `/etc/upstart/koreader.conf` | `/etc/upstart/koreader.conf.bak-*` (several iterations), `/mnt/us/backups/koreader.conf.pre-port22` |
 | `/etc/upstart/jobman_recovery.conf` | `/etc/upstart/jobman_recovery.conf.disabled` |
 | `/var/local/system/motd` | `/var/local/koreader-ux-backup/motd.bak` (stock NOTICE banner) |
-| `/usr/bin/audiomgrd` | `/mnt/us/audiomgrd.orig`, `/var/local/koreader-ux-backup/audiomgrd.orig` |
-| `/usr/lib/libbluetooth.so` | `/mnt/us/libbluetooth.so.orig`, `/var/local/koreader-ux-backup/libbluetooth.so.orig` |
+| `/usr/bin/audiomgrd` | `/var/local/koreader-ux-backup/audiomgrd.orig` |
+| `/usr/lib/libbluetooth.so` | `/var/local/koreader-ux-backup/libbluetooth.so.orig` |
 | `/usr/bin/powerd` | `/mnt/us/backups/powerd.orig` |
 | `/mnt/us/KinAMP/KinAMP` | `/mnt/us/KinAMP/KinAMP.bak-bt` |
 | `/mnt/us/documents/kinamp.sh` | `/mnt/us/documents/kinamp.sh.bak`, `kinamp.sh.bak-ondemand` |
 | `/mnt/us/documents/kTerm.sh` | `/mnt/us/documents/kTerm.sh.bak`, `kTerm.sh.bak-ondemand` |
 | `/mnt/us/koreader/patches/2-kindle-exit-reboot.lua` | `.bak-before-poweroff` |
 
-Patched copies kept for re-copying:
-`/mnt/us/audiomgrd.stereo`, `/mnt/us/libbluetooth.so.stereo3`,
-`/var/local/koreader-ux-backup/libbluetooth.so.stereo3`.
+Intermediate Bluetooth backup kept: `/var/local/koreader-ux-backup/libbluetooth.so.stereo3-numch2`
+(md5 `57a97331bccddd3f78bc35408207c492`; optional SBC-mode patch, superseded).
+The final libbluetooth build is installed at `/usr/lib/libbluetooth.so` (md5
+`54bc2242507b184920c31b714af77e74`); regenerate from stock with
+`tools/patch_binaries.py` if needed.
 
 ## Recovery / rollback
 
@@ -68,17 +70,17 @@ Always `mntroot rw` before restoring rootfs files; `sync` afterwards.
 
 ```sh
 mntroot rw
-cp /mnt/us/audiomgrd.orig /usr/bin/audiomgrd
-cp /mnt/us/libbluetooth.so.orig /usr/lib/libbluetooth.so
+cp /var/local/koreader-ux-backup/audiomgrd.orig /usr/bin/audiomgrd
+cp /var/local/koreader-ux-backup/libbluetooth.so.orig /usr/lib/libbluetooth.so
 sync
 /sbin/stop acsbtfd; /sbin/stop btmanagerd; /sbin/stop audiomgrd
 sleep 2
 /sbin/start btmanagerd; /sbin/start acsbtfd; /sbin/start audiomgrd
 ```
 
-(Re-applying the stereo patches: copy `/mnt/us/audiomgrd.stereo` and
-`/mnt/us/libbluetooth.so.stereo3` instead, or run `tools/patch_binaries.py` on
-fresh stock dumps.)
+(Re-applying the stereo patches: run `tools/patch_binaries.py` on fresh stock
+dumps, or use the current `/usr/bin/audiomgrd` and `/usr/lib/libbluetooth.so`
+builds before restoring stock.)
 
 ### Restore stock `powerd` (sleep / power button)
 
@@ -91,7 +93,7 @@ reboot
 
 (Stock `powerd` ignores the power button while the Amazon framework is stopped;
 only restore this if you want to undo the sleep fix — see
-`10-sleep-and-powerd.md`.)
+`docs/10-sleep-and-powerd.md`.)
 
 ### Restore KinAMP
 

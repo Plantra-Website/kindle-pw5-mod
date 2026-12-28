@@ -35,7 +35,7 @@ home). Change the trigger so X only runs when explicitly requested:
 ```
 
 Backup: `/etc/upstart/x.conf.bak-ondemand`. Start X on demand with
-`/sbin/start x`; stop it with `/sbin/stop x`. See `04-on-demand-x-and-kinamp.md`.
+`/sbin/start x`; stop it with `/sbin/stop x`. See `docs/04-on-demand-x-and-kinamp.md`.
 
 ## 3. Disable jobman recovery and restore the setup chain
 
@@ -102,11 +102,12 @@ Key points:
   — before the Amazon home/X.
 - First line resets `/dev/zram0` and enables **512 MiB compressed RAM swap**
   (`disksize=536870912`) before KOReader/Chromium start. There is no disk swap;
-  see `11-memory-and-swap.md` for verification, resizing, and tradeoffs.
+  see `docs/11-memory-and-swap.md` for verification, resizing, and tradeoffs.
 - Next block mounts `/mnt/us/browser112.img` (1 GiB ext4 loop image) at
   `/var/local/browser112`, so the ~800 MB browser chroot lives on the 25 GB user
   partition and `/var/local` stays mostly free for rootfs-required files.
-  The image is created with `dd`+`mkfs.ext4`; create/move backup details are in
+  The image is created with `dd`+`mkfs.ext4` and populated from the Ubuntu
+  18.04 armhf chroot; current mount layout and measured usage are in
   `docs/00-ai-handoff.md`. Boot mount is verified after reboot.
 - `iptables` INPUT rule opens TCP 22 (the default SSH port; needed because the
   stock firewall policy is DROP). Keep this port number identical to the
@@ -180,7 +181,7 @@ Measured on this unit after reboot:
 - `MemAvailable` ≈ **223 MB** in the original idle snapshot (later measurements
   with KOReader idle show ~350–370 MB; depends on caches/apps).
 - Swap: `/dev/zram0` active, 512 MiB (`/proc/swaps` shows `524284` kB), `lzo`,
-  `vm.swappiness=60`, 0 kB used at idle; see `11-memory-and-swap.md`.
+  `vm.swappiness=60`, 0 kB used at idle; see `docs/11-memory-and-swap.md`.
 - `ssh -p 22 root@<ip>` works early; output is clean (no motd banner).
 
 ## Gotchas

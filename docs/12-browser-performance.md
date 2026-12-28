@@ -239,7 +239,7 @@ Other full-width experiments (rAF / notes):
 | `--single-process` | 9.26 fps, 791 CPU ticks total vs ~700 baseline — no gain |
 | `--disable-frame-rate-limit` | rAF 28.9–30.2 fps, vdrop 5–28, but **panel video updates dropped to 2.39/s** vs 3.68/s baseline (IGL coalesced faster frames) — not useful for e-ink |
 | Window resized above keyboard (618×622 CSS → 1236×1244 physical) | 8.14 fps, gpu 354, renderer 258 — no rAF gain for video |
-| Move `chrome-profile` from loop image to rootfs `/var/local` | launch→start +13.50 s vs +11.20 s baseline; no gain; reverted |
+| Move `chrome-profile` from chroot loop image to rootfs `/var/local` | launch→start +13.50 s vs +11.20 s baseline; no gain; reverted (profile stays inside the loop image) |
 
 **Text scrolling** (3000-line page, full-screen auto-scroll): A2 rAF 0.69 fps
 (31 fast updates/7.26 s); DU rAF 0.88 fps (18 fast updates/6.86 s). Full-screen
@@ -299,7 +299,7 @@ for all ≥100k px.
   `4229df03bfa3b225032787229f80e4ea`; `chrome112.sh` md5
   `3515cc3fb1b041ca7e26226fd20233fe` with restore-pages bubble fix. Production
   waveform is still the stock `400_B158_HLD801_ED068KC5C6_TC`; optimized
-  profiles are staged under `/mnt/us/browser112/` (see `docs/13`) and not yet
+  profiles are staged under `/mnt/us/browser112/` (see `docs/13-eink-panel-and-waveform.md`) and not yet
   wired into boot or `browser112.sh`.
 - **Cleanup behavior:** active video periodic cleanup stays partial AUTO on the
   video rect every 24 fast frames; idle/union cleanup is one full-panel GC16

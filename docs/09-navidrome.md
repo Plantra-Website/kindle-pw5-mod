@@ -137,26 +137,3 @@ Original KinAMP plugin backed up at:
   short `mandatory` labels. Passed.
 - On-device listening test still depends on Wi-Fi + connected Bluetooth
   headset.
-
-
-## Bluetooth device switching behavior
-
-KinAMP/KOReader Bluetooth connection handling on FW 5.17.1.0.3:
-
-- `kinamp_bt.lua` `armKeepalive` leaves an already-on radio and active link
-  alone instead of power-cycling it (btfd has no `ensureBTconnection` property;
-  `BTenable 0:1` did not reach state 0).
-- `kinamp_bt.lua` / `bt_menu.lua`: btfd refuses to connect a second A2DP device
-  while another is connected, so Connect first disconnects any other connected
-  device, waits, then sends `Connect <MAC>`.
-- Verified: disconnect WH-CH720N -> Connect JBL Charge 5 -> `BTstate=2`,
-  `BTconnectedDevName=JBL Charge 5`, `bt_a2dp_hw:start_audio_datapath` and
-  `BTIF_MEDIA_START_AA_TX` logged, stream playing.
-
-## Known headset behavior
-
-JBL Charge 5 requires stock SBC negotiation (uses Joint Stereo, mode 3);
-WH-CH720N negotiates Stereo (mode 2). Both are two-channel and preserve L/R.
-This matches the final `libbluetooth.so` build with only the `0xdbfe8`
-`num_channel=2` patch (`0xde770` SBC-mode forcing reverted) — see
-`docs/06-bluetooth-stereo.md`.

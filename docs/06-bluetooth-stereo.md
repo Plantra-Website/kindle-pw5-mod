@@ -33,9 +33,8 @@ Two separate mono assumptions had to be fixed.
 
 - Stock md5: `749d1f61e6ec7359b756b9eac5b4740c`
 - Patched md5: `3255f775a1c65a9b1f9e151a81d1a3b0`
-- Backups on device: `/mnt/us/audiomgrd.orig`,
-  `/var/local/koreader-ux-backup/audiomgrd.orig`; patched copy
-  `/mnt/us/audiomgrd.stereo`.
+- Backup on device: `/var/local/koreader-ux-backup/audiomgrd.orig`; patched
+  file is installed at `/usr/bin/audiomgrd`.
 
 After the patch the logs show 2-channel output and the mixer playOut ring has
 real left/right separation, e.g.:
@@ -140,12 +139,11 @@ Final SBC params at `F+0x38` (`libbluetooth` base + `0x205588`) after fix:
 - Patched md5: `54bc2242507b184920c31b714af77e74`
 - Patch: `0xdbfe8` (`0130a0e3` -> `0230a0e3`, `num_channel=1 -> 2`);
   `0xde770` SBC-mode force is **not applied** (reverted).
-- Backups: `/mnt/us/libbluetooth.so.orig` (stock),
-  `/var/local/koreader-ux-backup/libbluetooth.so.orig`; patched copies
-  `/mnt/us/libbluetooth.so.stereo3`,
-  `/var/local/koreader-ux-backup/libbluetooth.so.stereo3` (verify md5 is the
-  final `54bc...` before copying; backup of the earlier two-patch build:
-  `/var/local/koreader-ux-backup/libbluetooth.so.stereo3-numch2`).
+- Backups: `/var/local/koreader-ux-backup/libbluetooth.so.orig` (stock);
+  final patched build is installed at `/usr/lib/libbluetooth.so` (md5
+  `54bc2242507b184920c31b714af77e74`). The earlier two-patch intermediate build
+  is kept as `/var/local/koreader-ux-backup/libbluetooth.so.stereo3-numch2`
+  (md5 `57a97331bccddd3f78bc35408207c492`).
 
 ## Deploy + restart
 
@@ -208,6 +206,14 @@ struct; `dumpmem.lua` can snapshot 8 KiB from `0x205550` and look at:
   single-sided tone)
 - `F+0x80` feed buffer / `F+0xb68` upsample destination (should NOT be
   `x,x,0,0` duplicated after the fix)
+
+## Known headset behavior
+
+JBL Charge 5 requires stock SBC negotiation (uses Joint Stereo, mode 3);
+WH-CH720N negotiates Stereo (mode 2). Both are two-channel and preserve L/R.
+This matches the final `libbluetooth.so` build with only the `0xdbfe8`
+`num_channel=2` patch (`0xde770` SBC-mode forcing reverted) — see
+`docs/06-bluetooth-stereo.md`.
 
 ## Notes / gotchas
 

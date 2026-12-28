@@ -1,19 +1,18 @@
 # 07 — Verification checklist
 
-## Verification checklist
-
 Status reflects what was tested during the original work; items marked
 "verify on your unit" are implemented but worth re-checking after any change.
 Files changed, backups and rollback procedures are in
-`14-recovery-and-rollback.md`.
+`docs/14-recovery-and-rollback.md`.
 
 ### SSH / boot
 
 - [x] Root SSH on port 22 works early after boot:
   `ssh -p 22 root@<kindle-ip>` (replace with the Kindle's DHCP address).
 - [x] Login output is clean (no NOTICE/ERROR banner; `wc -c /etc/motd` == 0).
-- [x] After reboot: `reader.lua` running at ~20–21 s uptime, no `Xorg`/`awesome`,
-      `MemAvailable` ≈ 223 MB.
+- [x] After reboot: `reader.lua` running at ~20–21 s uptime, no `Xorg`/`awesome`.
+      Original snapshot `MemAvailable` ≈ 223 MB; current 2026-12-27 idle check
+      (KOReader running, no X) measured ~351 MB available (varies with state).
 - [x] `jobman` recovery prompt/log gone.
 - [x] Bluetooth daemons alive after boot (`pidof btmanagerd acsbtfd audiomgrd`;
       `wmt_service` in process list).
@@ -42,7 +41,7 @@ ls -l /etc/upstart/*.disabled
 - [x] Exit → Sleep / power button enters `Screen Saver` → `Ready to suspend` →
       kernel `mem` suspend; a short power-button press wakes to KOReader with
       frontlight, Wi-Fi and Bluetooth daemons intact (see
-      `10-sleep-and-powerd.md`). Auto-suspend is enabled (`600` s) with the
+      `docs/10-sleep-and-powerd.md`). Auto-suspend is enabled (`600` s) with the
       patched `powerd`; KOReader resets powerd's t1 timer every 4 min.
 
 ### KinAMP / X

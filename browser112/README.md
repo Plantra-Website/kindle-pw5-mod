@@ -137,6 +137,6 @@ stripped `chrome` (renamed `chromium-browser`) plus `resources.pak`,
 `ldd` has no missing libs; `--version` = `Chromium 112.0.5615.49`; headless
 `--dump-dom` rendered HTML; full Y8 X session via `browser112.sh` rendered
 Google with the bottom matchbox keyboard (screenshot checked). The chroot
-image uses ~361 MB / 566 MB free after install. Old Ubuntu Chromium package
+image uses ~366 MB used / ~562 MB free (39% used; measured 2026-12-27). Old Ubuntu Chromium package
 payload backup: `/tmp/kindle-old-chromium112/` on the Mac and
 `/mnt/us/backups/chromium-browser.112.orig` on the Kindle.
