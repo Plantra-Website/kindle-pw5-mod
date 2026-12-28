@@ -370,6 +370,44 @@ testing them (viscosity/retention risk); pushing to 6 frames, applying across
 all temp zones, and integrating with `eink_tune` (with easy rollback to the
 original blob) wait for the smart-cleanup check and further staged tests.
 
+### Scoped waveform profiles for final integration
+
+Profiles generated from the real `400_B158` blob with
+`browser112/make_waveform_profiles.py` (the vendor `.wbf` blob itself is never
+committed to the repo; only frame-count bytes are edited, data blocks are
+unchanged):
+
+- **`/mnt/us/browser112/400_B158_browser.bin.gz`** (md5
+  `4ce3349d74cdfec68896a662bacef844`): A2 only.
+  - zone 7 A2: 10→7 frames (7 active pulses, no zero hold, ~108–110 ms)
+  - zones 8+ A2: 8→7 frames (remove trailing zero hold; active stays 7)
+  - colder zones A2: remove trailing zero hold only (active pulses unchanged)
+  - all other modes/zones unchanged (GC16 cleanup remains stock)
+- **`/mnt/us/browser112/400_B158_koreader.bin.gz`** (md5
+  `357285fbf7a01c13a33e545c7db7de2a`):
+  - zone 7 A2: 10→8 frames (8 active pulses, no zero hold, ~121 ms)
+  - zones 8+ A2: 8→7 (zero-hold trim only; 7 active); colder zones A2:
+    zero-hold trim only (active pulses unchanged)
+  - trailing zero-hold trim on normal modes DU, GC16, GL16, GLR16, GCK16,
+    GLKW16, GC16_PARTIAL, GCK16_PARTIAL, DUNM in all populated zones
+    (e.g. zone 7 GC16 34→33, DU 18→17); INIT, P2SW and placeholder slots left
+    stock.
+- **`/mnt/us/browser112/400_B158_stock.bin.gz`** (md5
+  `9d31c37a4cf7bb355f497b0a480fddf3`): unmodified original copy for rollback.
+
+8-frame zone-7 stress result (1 minute, same full-screen checkerboard, 23 A2 +
+1 AUTO cleanup pattern): **393 A2 + 17 AUTO cleanups**, 0 timeouts; A2 avg
+**120.99 ms** (118.95–124.09 ms). The single final GC16 left only an extremely
+minor squint-level trace that cleared with one extra GC16, versus 7-frame
+needing two extra passes. (Started temp 23/zone 7 and warmed to 25/zone 8; late
+setup used stock zone-8 timing.) 8-frame therefore looks suitable for the
+KOReader profile without needing smart cleanup hooks in normal reading use.
+
+All three files were uploaded to `/mnt/us/browser112/` and each reload command
+was accepted (`reload waveform file ... done`); production remains on the stock
+waveform until the boot/browser profile-switching lifecycle is wired and
+tested.
+
 ## Browser video artifact diagnosis and cleanup policy
 
 During Chromium video tests, two visual issues were investigated independently
@@ -530,6 +568,11 @@ for all ≥100k px.
   `BadApple_full_960x720_60fps_H264_AAC.mp4`,
   `BadApple_full_616x462_30fps_VP8_Vorbis.webm`, and `player.html`.
   Temporary 9 fps test clip: `BadApple_9fps_test.webm`.
+- Scoped waveform profiles generated and reload-tested on device:
+  `400_B158_browser.bin.gz` (7-frame zone-7 A2), `400_B158_koreader.bin.gz`
+  (8-frame zone-7 A2 + mild zero-hold trims), `400_B158_stock.bin.gz` fallback;
+  generator `browser112/make_waveform_profiles.py`. Not yet wired into
+  boot/`browser112.sh` lifecycle; production still stock.
 - Custom waveform experiments: A2 10→9 (~131 ms), 10→8 (~122 ms) and 10→7
   (~108 ms) short-burst checks were visually clean. Baseline 7-frame 1/2/5-min
   stress tests showed temporary retention clearing with extra GC16 passes; the

@@ -27,6 +27,10 @@ to render Skia in `kGray_8`.
   above the keyboard) that sends `_MB_IM_INVOKER_COMMAND` Toggle to the
   matchbox-keyboard daemon, letting you hide/show the on-screen keyboard. Also
   accepts `--show` / `--hide` / `--toggle` for CLI use.
+- `make_waveform_profiles.py` — generates scoped waveform profiles from the real
+  decompressed `400_B158...` `.wbf` blob (not committed to the repo):
+  `400_B158_browser.bin.gz`, `400_B158_koreader.bin.gz`, and
+  `400_B158_stock.bin.gz`. Only per-zone/slot frame counts are changed.
 - `eink_tune.c` — libc-free ARMhf `LD_PRELOAD` shim for the real PW5 refresh path
   (`awesome` → `liblab126IGL` → `/dev/fb0` hwtcon_v2). It clears the
   `update_flags` low byte that KOReader/FBInk leaves set (otherwise
