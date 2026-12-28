@@ -147,4 +147,4 @@ you want the stock Tools menu order.
 The base KOReader plugin `/mnt/us/koreader/plugins/kinamp.koplugin/` (floating
 background KinAMP player / Bluetooth submenu) pre-existed; its Navidrome
 additions and related modifications are documented in
-`docs/09-navidrome.md` section 9.1.
+`docs/09-navidrome.md` sections 9.1 and 9.2.1.

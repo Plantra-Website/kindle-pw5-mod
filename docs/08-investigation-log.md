@@ -14,10 +14,11 @@
 - **8.7** Home/History stale entry + KinAMP logo — cleanup trail
 - **8.8** Lessons — distilled takeaways
 
-## 8.1 Purpose
+## 8.1 How to use this log
 
-Chronological-ish notes of what was tried, what failed, and why the final setup
-looks the way it does.
+Use this log to avoid repeating failed approaches. It is chronological within
+each topic and does not replace current-state docs (topic docs) or verified
+checks (`docs/07-verification.md`).
 
 ## 8.2 Boot / upstart
 
@@ -169,8 +170,9 @@ looks the way it does.
 
 ## 8.8 Lessons
 
-- Verify binary md5s before and after every patch; keep stock copies in two
-  places (`/mnt/us` and `/var/local/koreader-ux-backup`).
+- Verify binary md5s before and after every patch; as a general habit keep
+  stock copies in two locations (current backup locations are listed in
+  `docs/14-recovery-and-rollback.md` section 14.3).
 - Runtime `/proc/<pid>/mem` snapshots plus a LuaJIT helper are very effective
   on this locked-down device (no gdb needed).
 - Test audio with left-only and right-only tones, not just "does sound play".

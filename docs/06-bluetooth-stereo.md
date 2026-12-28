@@ -131,11 +131,8 @@ Offsets in the same `libbluetooth.so`:
 
 `libbluetooth.so` stock already negotiates SBC channel mode with the headset.
 A debug patch at `0xde770` (`ldrb r2, [r10, #0xa]` → `mov r2, #2`) forcing
-plain Stereo was tested and then **reverted**: with it forced, the JBL Charge 5
-connected but produced no sound; with stock negotiation JBL uses Joint Stereo
-(mode 3) and WH-CH720N uses Stereo (mode 2), both two-channel with proper L/R.
-The final build keeps stock negotiation and only the `0xdbfe8 num_channel=2`
-patch.
+plain Stereo was tested and then **reverted**; see section 6.4.2 for the
+headset behavior and final build choice.
 
 Final SBC params at `F+0x38` (`libbluetooth` base + `0x205588`) after fix:
 

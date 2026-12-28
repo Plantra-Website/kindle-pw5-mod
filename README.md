@@ -55,40 +55,11 @@ Chromium BSD-3-Clause, Amazon firmware exclusions) are documented in
 
 ### Target device
 
-| | |
-|---|---|
-| Model | Kindle Paperwhite 5 (`malbec`, `juno`), FW **5.17.1.0.3** |
-| Kernel | `4.9.77-lab126 #1 SMP PREEMPT armv7l` |
-| Build | `007-juno_17010003_malbec_bellatrix-435190` |
-| KOReader | `v2026.07.1` at `/mnt/us/koreader` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09` on 2026-12-26; `2-kindle-*` patches kept) |
-| Root | `root:x:0:0:root:/mnt/us/root:/bin/sh` (SSH via KOReader's bundled `dropbear`) |
-| Network | Wi-Fi DHCP address (use `<kindle-ip>` in examples); SSH on default TCP port 22; Wi-Fi can be flaky for 20–60 s while X/KinAMP runs |
-| Swap | `/dev/zram0` 512 MiB compressed RAM swap (`lzo`, `vm.swappiness=60`); no disk swap by default (optional VFAT swap file on `/mnt/base-us` works on this kernel) — see `docs/11-memory-and-swap.md` |
+Kindle Paperwhite 5 (`malbec`, `juno`), FW **5.17.1.0.3**, kernel
+`4.9.77-lab126` armv7l. Full device facts, current state and implemented/verified
+summary: `docs/00-ai-handoff.md` sections 0.3–0.4.
 
-Rootfs is read-only by default. Run `mntroot rw` before touching `/etc` or `/usr`
-and keep backups on `/mnt/us` or `/var/local`.
-
-### What changed (overview)
-
-| Area | Effect |
-|---|---|
-| Fast boot / splash | Boots straight into KOReader in ~20–21 s, no X or Amazon home |
-| Boot chain | Removes third-party jobman recovery delay while keeping the Amazon setup chain |
-| SSH | Early root SSH on port 22 with no login banner |
-| Memory / swap | 512 MiB compressed zram swap ready before KOReader/Chromium; no disk swap by default |
-| KOReader UX | Kindle-like Home, Quick settings, sysfs frontlight, poweroff screen blank and tuned e-ink settings |
-| KinAMP launch | On-demand X only while KinAMP is open; returns to KOReader on exit |
-| KinAMP Bluetooth picker | Bluetooth button opens a GTK device picker instead of hanging on stopped `pillow` |
-| Stereo audio | Mixer output and Bluetooth PCM feeding are true 2-channel stereo; stock SBC negotiation kept |
-| Navidrome streaming | Browse and stream albums, playlists, random songs and search through KinAMP-minimal |
-| Sleep / auto-suspend | Power button, Exit → Sleep, auto-suspend and wake work with the Amazon framework stopped |
-| Chromium 112 browser | Armhf Chromium 112 on the on-demand Y8 X session with refresh cleanup, restore-bubble fix and staged waveform profiles |
-
-Feature details and file/offset references live in the topic docs linked from
-the repo map below; the canonical device state is in
-`docs/00-ai-handoff.md`.
-
-### Binary patches at a glance
+### Binary patches at a glance (quick reference; canonical values in `docs/00-ai-handoff.md` section 0.5)
 
 Run `tools/patch_binaries.py` on stock binaries dumped from the Kindle:
 
@@ -172,8 +143,7 @@ tools/device-debug/                    small LuaJIT /proc/<pid>/mem helpers used
 ```
 
 `device/` mirrors the device paths, so a file at `device/etc/upstart/x.conf`
-belongs at `/etc/upstart/x.conf`. (The `README.md` line is the repo root file;
-it is listed here only for completeness.)
+belongs at `/etc/upstart/x.conf`.
 
 ## License
 

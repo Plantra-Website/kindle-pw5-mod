@@ -14,8 +14,8 @@
 
 This is the current reference for Chromium 112/browser performance, refresh
 cleanup and the `eink_tune` shim on the PW5. Panel timing, hwtcon internals and
-waveform profiles live in `docs/13-eink-panel-and-waveform.md` section 13.3.
-Update this file in place when new results replace old ones.
+waveform profiles live in `docs/13-eink-panel-and-waveform.md` sections
+13.2–13.4. Update this file in place when new results replace old ones.
 
 ### 12.1.1 Hardware / software stack
 
@@ -162,7 +162,7 @@ truly small update arrives first.
 
 Panel-level timing, isolated `/dev/fb0` probes, `/proc/hwtcon` audit, waveform
 format, stress results and scoped profiles are in
-`docs/13-eink-panel-and-waveform.md` section 13.3.
+`docs/13-eink-panel-and-waveform.md` sections 13.2–13.4.
 
 ## 12.3 Video artifacts and benchmarks
 
@@ -218,14 +218,12 @@ Current old-vs-new A2 comparison (15 s half-width clip):
   vary run-to-run.
 - Full-width video is **Chromium software-compositing/raster-limited** (~9 fps);
   changing panel waveform has little effect.
-- Re-encoding the clip to true **9 fps** (`BadApple_9fps_test.webm`) made motion
-  slightly smoother but left the moving-edge ghosting essentially unchanged.
-- A2 video shows stacked random-frame fragments/ghosts; DU removed stacked
-  fragments but was slower; neither waveform length nor 9 fps matching removed
-  the moving-edge ghosting (see artifact diagnosis below).
+- The 9 fps clip (`BadApple_9fps_test.webm`) was slightly smoother but left the
+  moving-edge ghosting essentially unchanged; stacked-fragment and waveform-mode
+  findings are in section 12.3.1.
 - With production cleanup, periodic `clean-nth` remains partial AUTO on the
   video rect every 24 fast frames; idle/union cleanup is full-panel GC16
-  `umode=1`.
+  `umode=1` (details in section 12.2.2).
 
 #### 12.3.2.1 Full-width Chromium profiling
 
@@ -262,8 +260,8 @@ Other full-width experiments (rAF / notes):
 text scroll is Chromium paint-bound (~1.1–1.4 s/frame), not panel-bound.
 
 **Split waveform test:** with `WAVE_MED=1`, `LARGE_AREA=400000`,
-`WAVE_PARTIAL=6`: half-width video rect (284,592 px) used DU (`257->1`, rAF
-34.2 fps) while large updates used A2 (`257->6`). Optional; default remains A2
+`WAVE_PARTIAL=6`: half-width video rect (284,592 px) used DU (`257→1`, rAF
+34.2 fps) while large updates used A2 (`257→6`). Optional; default remains A2
 for all ≥100k px.
 
 ## 12.4 Reference: config, ruled-out experiments and next steps

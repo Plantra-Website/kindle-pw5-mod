@@ -133,6 +133,7 @@ Original KinAMP plugin backed up at:
   short `mandatory` labels. Passed.
 - On-device listening test still depends on Wi-Fi + connected Bluetooth
   headset.
+
 ## 9.4 Reference: implementation pitfalls
 
 1. `for _, x in ipairs(...)` shadowed gettext `_()`, causing

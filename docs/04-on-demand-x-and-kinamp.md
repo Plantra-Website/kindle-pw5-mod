@@ -10,9 +10,9 @@
 - **4.3** KinAMP Bluetooth button patch — why and what changes
 - **4.4** Reference — window-title requirement and patch bytes
 
-## 4.1 What this does
+## 4.1 When to use this and requirements
 
-X starts only when KinAMP (or another X app) is opened from KOReader, and closing it stops X and returns to KOReader. The same doc also covers the KinAMP binary patch that redirects its Bluetooth button to the GTK picker.
+Use this doc when changing how KinAMP launches from KOReader or when the KinAMP Bluetooth button misbehaves. It relies on the `kinamp.sh` wrapper, the stock KinAMP backup (`KinAMP.bak-bt`), and the `bt_menu` picker files; logs land in `/tmp/kinamp_run.log` and `/tmp/kinamp_bt.log`.
 
 ## 4.2 On-demand X and the `kinamp.sh` wrapper
 
@@ -144,7 +144,6 @@ Reproduce offline with `tools/patch_binaries.py --kinamp <stock-KinAMP>` and
 copy the result to `/mnt/us/KinAMP/KinAMP`. Keep `KinAMP.bak-bt` on the device.
 
 ### 4.4.2 Window title requirement
-
 
 KinAMP's GTK window is titled with a lab126 layer name:
 

@@ -118,8 +118,9 @@ Key points:
 - Starts very early (`mounted_userstore`, `powerd`, `loaded_touch`, `display_ready`)
   — before the Amazon home/X.
 - First line resets `/dev/zram0` and enables **512 MiB compressed RAM swap**
-  (`disksize=536870912`) before KOReader/Chromium start. There is no disk swap;
-  see `docs/11-memory-and-swap.md` section 11.3 for configuration, resizing, and tradeoffs.
+  (`disksize=536870912`) before KOReader/Chromium start. No disk swap is enabled
+  by default; see `docs/11-memory-and-swap.md` sections 11.2–11.3 for disk-swap
+  tradeoffs and zram configuration/resizing.
 - Next block mounts `/mnt/us/browser112.img` (1 GiB ext4 loop image) at
   `/var/local/browser112`, so the ~800 MB browser chroot lives on the 25 GB user
   partition and `/var/local` stays mostly free for rootfs-required files.
@@ -199,7 +200,7 @@ Measured on this unit after reboot:
   with KOReader idle show ~350–370 MB; depends on caches/apps).
 - Swap: `/dev/zram0` active, 512 MiB (`/proc/swaps` shows `524284` kB), `lzo`,
   `vm.swappiness=60`, 0 kB used at idle; see `docs/11-memory-and-swap.md`
-section 11.1.
+  section 11.1.
 - `ssh -p 22 root@<ip>` works early; output is clean (no motd banner).
 
 ### 1.4.1 Gotchas

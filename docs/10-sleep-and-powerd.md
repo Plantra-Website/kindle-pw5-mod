@@ -115,12 +115,6 @@ auto-suspend), with an idle KOReader running:
 
 ## 10.4 Reference: recovery
 
-Restore the stock `powerd` (this removes the fix, so the power button will be
-ignored again with the framework stopped) and reboot:
-
-```sh
-mntroot rw
-cp /mnt/us/backups/powerd.orig /usr/bin/powerd
-sync
-reboot
-```
+To undo the fix, restore stock `powerd` and reboot using the procedure in
+`docs/14-recovery-and-rollback.md` section 14.4.2. Note that stock `powerd`
+ignores the power button while the Amazon framework is stopped.

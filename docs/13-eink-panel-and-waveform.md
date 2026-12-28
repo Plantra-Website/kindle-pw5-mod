@@ -200,17 +200,11 @@ profiles are not active outside controlled tests until lifecycle integration.
 
 ### 13.4.2 Panel-level cleanup findings
 
-- A paused X framebuffer capture (`xwd`) matched the decoded WebM frame at the
-  paused time pixel-for-pixel (MSE 0.0), proving Chromium/framebuffer content
-  was correct while the panel still showed faint residual outlines.
-- A single full-panel GC16 with `update_mode=0` left ghost residue after A2
-  video; a **full-panel GC16 with `update_mode=1`** cleared the paused frame and
-  tab-bar residue in one pass.
-- Full-panel GC16 every 24 fast updates during active video was rejected: it
-  flashed black every ~3 s and made subsequent frame stacking worse. Production
-  therefore keeps periodic `clean-nth` as partial AUTO on the video rect and
-  uses full-panel GC16 `umode=1` only on idle/union cleanup; details are in
-  `docs/12-browser-performance.md` section 12.4.2.
-- The panel on-disk `/mnt/wfm` blob was never modified; original waveform is
-  always recoverable. Scoped profile files and reload validation are above.
+- Residual outlines after video are panel ghosting rather than framebuffer
+  content; cleanup behavior, GC16 `update_mode=1` results and the rejected
+  active-video full-panel cleanup are documented in
+  `docs/12-browser-performance.md` sections 12.2.2 and 12.3.1.
+- Waveform-specific conclusion: the on-disk `/mnt/wfm` blob was never modified,
+  the original waveform is always recoverable, and scoped profile files/reload
+  validation are above.
 

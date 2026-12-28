@@ -18,7 +18,7 @@
 Status reflects what was tested during the original work; items marked
 "verify on your unit" are implemented but worth re-checking after any change.
 Files changed, backups and rollback procedures are in
-`docs/14-recovery-and-rollback.md` section 14.4.
+`docs/14-recovery-and-rollback.md` sections 14.2–14.4.
 
 ## 7.2 SSH / boot
 
@@ -56,7 +56,8 @@ ls -l /etc/upstart/*.disabled
 - [x] Exit → Sleep / power button enters `Screen Saver` → `Ready to suspend` →
       kernel `mem` suspend; a short power-button press wakes to KOReader with
       frontlight, Wi-Fi and Bluetooth daemons intact (see
-      `docs/10-sleep-and-powerd.md` section 10.2). Auto-suspend is enabled (`600` s) with the
+      `docs/10-sleep-and-powerd.md` sections 10.2–10.3). Auto-suspend is enabled
+      (`600` s) with the
       patched `powerd`; KOReader resets powerd's t1 timer every 4 min.
 
 ## 7.4 KinAMP / X

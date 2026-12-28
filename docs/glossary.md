@@ -10,9 +10,6 @@
 - **System and storage** — upstart, LIPC, powerd, zram, rootfs and storage terms
 - **Patching and development** — MD5, offsets, patches and chroot
 
-One-line definitions for jargon used across this repo. Exact details live in the
-topic docs linked from `docs/00-ai-handoff.md`.
-
 ## Apps and services
 
 - **KOReader** — the ebook reader application installed at `/mnt/us/koreader`; the device boots into it.

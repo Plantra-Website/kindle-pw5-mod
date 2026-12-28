@@ -10,9 +10,9 @@
 - **3.3** Exit → Power off / Reboot — screen blank and reboot handling
 - **3.4** Reference — persistence, testing and backup notes
 
-## 3.1 What this does
+## 3.1 When to use this and ownership
 
-With the Amazon framework stopped, the frontlight is driven directly through sysfs so brightness and warmth stay accurate, and KOReader gets working Power off (with a blank screen) and Reboot actions. Exact override behavior is in section 3.2; the poweroff/reboot patch is in section 3.3; persistence and backup notes are in section 3.4.
+Use this doc when the frontlight is wrong or Exit lacks Power off/Reboot while the Amazon framework is stopped. Both fixes are user-space KOReader Lua patches loaded from the patches directory; no rootfs binary is modified (disable by renaming the patch; see section 3.4 and `docs/14-recovery-and-rollback.md` section 14.4.4).
 
 ## 3.2 Frontlight: `2-kindle-frontlight-sysfs.lua`
 

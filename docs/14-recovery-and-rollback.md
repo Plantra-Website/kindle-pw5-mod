@@ -93,9 +93,9 @@ sleep 2
 /sbin/start btmanagerd; /sbin/start acsbtfd; /sbin/start audiomgrd
 ```
 
-(Re-applying the stereo patches: run `tools/patch_binaries.py` on fresh stock
-dumps, or use the current `/usr/bin/audiomgrd` and `/usr/lib/libbluetooth.so`
-builds before restoring stock.)
+(Save copies of the current patched builds before restoring stock if you want
+to re-apply them later, or regenerate them from stock dumps with
+`tools/patch_binaries.py`.)
 
 ### 14.4.2 Restore stock `powerd` (sleep / power button)
 
@@ -169,4 +169,3 @@ Around X/KinAMP sessions Wi-Fi can drop for 20–60 s. Retry port 22 with
   `browser112/`; production x.conf/eink_tune.so/chrome112.sh can be restored from
   there. Waveform profiles on `/mnt/us/browser112/400_B158_*.bin.gz` include a
   stock copy; `/mnt/wfm` remains untouched.
-- Always `mntroot rw` before restoring rootfs files; `sync` afterwards.

@@ -67,9 +67,8 @@ Why it is **not enabled by default**:
   single-user root device, but be aware swap may contain memory contents.
 - `/dev/root` (ext3) has only ~16 MB free and `/var/local` is ~70 MB used /
   ~853 MB free (8% used; measured 2026-12-27); a rootfs swap file is not worth
-  it. Repartitioning
-  eMMC for a dedicated swap partition would destroy/resize the user partition
-  and is not recommended.
+  it. Repartitioning eMMC for a dedicated swap partition would destroy/resize
+  the user partition and is not recommended.
 
 ### 11.2.1 Optional `/mnt/base-us` swap file recipe
 
@@ -119,14 +118,12 @@ runs as an upstart `task` very early in boot, before the Amazon framework and
 before KOReader:
 
 ```sh
-start on mounted_userstore and started powerd and loaded_touch and display_ready
-task
-script
-    # Enlarge compressed RAM swap for Chromium 112
-    swapoff /dev/zram0 2>/dev/null; echo 1 > /sys/block/zram0/reset 2>/dev/null; echo 536870912 > /sys/block/zram0/disksize 2>/dev/null; mkswap /dev/zram0 >/dev/null 2>&1; swapon /dev/zram0 2>/dev/null
-    # ... iptables, dropbear loop, RAM saver loop, koreader.sh ...
-end script
+# zram line inside the early koreader.conf hook
+swapoff /dev/zram0 2>/dev/null; echo 1 > /sys/block/zram0/reset 2>/dev/null; echo 536870912 > /sys/block/zram0/disksize 2>/dev/null; mkswap /dev/zram0 >/dev/null 2>&1; swapon /dev/zram0 2>/dev/null
 ```
+
+The full early hook (start trigger, browser image mount, SSH, RAM saver) is in
+`docs/01-fast-boot-and-ssh.md` section 1.3.1.
 
 Line-by-line:
 
