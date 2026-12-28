@@ -1,11 +1,23 @@
 # 12 — Chromium 112 browser performance
 
+**In plain English:** Describes how Chromium draws to the Kindle's 8-bit e-ink display, how the browser refresh shim speeds up large updates and cleans up ghosting, and what video performance and artifacts were measured. Panel-level waveform work lives in a separate document.
+
+**Risk:** medium — the refresh shim is preloaded into the X session and changes waveform/cleanup ioctls; keep the stock configuration for rollback.
+
+## In this document
+- **12.1** Summary and stack — what runs where
+- **12.2** Rendering path and `eink_tune` behavior — draw path, flags reset, cleanup policy
+- **12.3** Video artifacts and benchmarks — measured behavior and known ghosting
+- **12.4** Reference — ruled-out experiments, staged profiles and next steps
+
+## 12.1 Summary and stack
+
 This is the current reference for Chromium 112/browser performance, refresh
 cleanup and the `eink_tune` shim on the PW5. Panel timing, hwtcon internals and
-waveform profiles live in `docs/13-eink-panel-and-waveform.md`. Update this file
-in place when new results replace old ones.
+waveform profiles live in `docs/13-eink-panel-and-waveform.md` section 13.3.
+Update this file in place when new results replace old ones.
 
-## Hardware / software stack
+### 12.1.1 Hardware / software stack
 
 - CPU: 4× ARMv7 Cortex-A53, max 1 GHz; governor `performance` on both CPU
   clusters, 1,000,000 kHz during use. Thermal at check: `mtktscpu` ~25 °C,
@@ -22,17 +34,19 @@ in place when new results replace old ones.
   --window-size=618,824` (logical window → **1236×1648 physical**),
   `--enable-low-end-device-mode`, `--renderer-process-limit=1`.
 
-## Verified rendering and refresh path
+## 12.2 Rendering path and `eink_tune` behavior
+
+### 12.2.1 Verified rendering and refresh path
 
 ```
 Chromium Y8 SHM damage
-  -> Xorg mtk fbdev (direct /dev/fb0 mapping, no ShadowFB)
-  -> XDamage
-  -> awesome (XDamage signal -> ligl.display_damage_notify)
-  -> liblab126IGL.so (update queue, marker/wait thread)
-  -> ioctl(/dev/fb0, 0x4060462e MXCFB_SEND_UPDATE_MTK)
-  -> hwtcon_v2 (MediaTek hwtcon, not MXC EPDC)
-  -> e-ink panel
+  → Xorg mtk fbdev (direct /dev/fb0 mapping, no ShadowFB)
+  → XDamage
+  → awesome (XDamage signal → ligl.display_damage_notify)
+  → liblab126IGL.so (update queue, marker/wait thread)
+  → ioctl(/dev/fb0, 0x4060462e MXCFB_SEND_UPDATE_MTK)
+  → hwtcon_v2 (MediaTek hwtcon, not MXC EPDC)
+  → e-ink panel
 ```
 
 Key facts:
@@ -67,7 +81,7 @@ Key facts:
   dispatch loop. With flags stuck at 1, a 10 s half-width video produced only
   **6 SENDs total and 1 video update**. This must be reset at every X start.
 
-## Implemented optimization: `browser112/eink_tune.c`
+### 12.2.2 Implemented optimization: `browser112/eink_tune.c`
 
 `eink_tune.so` is a libc-free ARMhf `LD_PRELOAD` shim loaded via
 `/etc/upstart/x.conf` into lxinit/Xorg/awesome/blanket. Source is
@@ -144,13 +158,15 @@ Verified trace behavior: large updates use A2; small UI stays AUTO;
 rect, which takes `clean-idle` directly; `clean-union` is the fallback when a
 truly small update arrives first.
 
-## Panel timing and waveform work
+### 12.2.3 Panel timing and waveform work
 
 Panel-level timing, isolated `/dev/fb0` probes, `/proc/hwtcon` audit, waveform
 format, stress results and scoped profiles are in
-`docs/13-eink-panel-and-waveform.md`.
+`docs/13-eink-panel-and-waveform.md` section 13.3.
 
-## Browser video artifact diagnosis and cleanup policy
+## 12.3 Video artifacts and benchmarks
+
+### 12.3.1 Browser video artifact diagnosis and cleanup policy
 
 During Chromium video tests, two visual issues were investigated independently
 of the waveform frame-count experiments:
@@ -178,7 +194,7 @@ of the waveform frame-count experiments:
   to `Normal` in the profile Preferences before launch (Chromium is normally
   killed with SIGKILL on this X setup).
 
-## Video benchmark results
+### 12.3.2 Video benchmark results
 
 Test media: Bad Apple WebM, 616×462, **30 fps** VP8/Vorbis; `w=308` CSS at
 DSF=2 = 616×462 physical; `w=616` CSS = 1232×924 physical. Chromium bench runs
@@ -211,7 +227,7 @@ Current old-vs-new A2 comparison (15 s half-width clip):
   video rect every 24 fast frames; idle/union cleanup is full-panel GC16
   `umode=1`.
 
-### Full-width Chromium profiling
+#### 12.3.2.1 Full-width Chromium profiling
 
 Full-width baseline (`w=616` CSS at DSF=2 → 1232×924 physical):
 
@@ -250,7 +266,9 @@ text scroll is Chromium paint-bound (~1.1–1.4 s/frame), not panel-bound.
 34.2 fps) while large updates used A2 (`257->6`). Optional; default remains A2
 for all ≥100k px.
 
-## Ruled out / not adopted / staged
+## 12.4 Reference: config, ruled-out experiments and next steps
+
+### 12.4.1 Ruled out / not adopted / staged
 
 - **Xorg/fbdev copy or ShadowFB:** no ShadowFB, direct 8-bit Y8 mapping; Xorg +
   awesome <5% CPU. Patching `mtk_drv.so` or FBInk will not change browser
@@ -283,14 +301,15 @@ for all ≥100k px.
   browser profile and 8-frame (~121 ms) the KOReader profile; profiles are
   generated and reload-verified but not active in production yet. 6-frame A2
   and cold-zone active-pulse cuts were not adopted; see
-  `docs/13-eink-panel-and-waveform.md` for profiles, stress data and rollback.
+  `docs/13-eink-panel-and-waveform.md` section 13.3 for profiles, stress data and
+  rollback.
 - **Temporal blending / perceptual smoothing:** not implemented or visually
   evaluated; needs a human viewing test and risks extra ghosting.
 - **Background timer cleanup:** not implemented; cleanup runs on the next
   SEND/damage to avoid marker races with IGL. Browser-exit residue without a
   following damage update can remain until the next interaction/cleanup.
 
-## Current state and next steps
+### 12.4.2 Current state and next steps
 
 - **Production browser config:** `eink_tune.so` (md5
   `a2aaefed8031405774d21b05c65d638d`) with `EINK_TUNE_WAVE_PARTIAL=6`,
@@ -299,8 +318,9 @@ for all ≥100k px.
   `4229df03bfa3b225032787229f80e4ea`; `chrome112.sh` md5
   `3515cc3fb1b041ca7e26226fd20233fe` with restore-pages bubble fix. Production
   waveform is still the stock `400_B158_HLD801_ED068KC5C6_TC`; optimized
-  profiles are staged under `/mnt/us/browser112/` (see `docs/13-eink-panel-and-waveform.md`) and not yet
-  wired into boot or `browser112.sh`.
+  profiles are staged under `/mnt/us/browser112/` (see
+  `docs/13-eink-panel-and-waveform.md` section 13.3) and not yet wired into
+  boot or `browser112.sh`.
 - **Cleanup behavior:** active video periodic cleanup stays partial AUTO on the
   video rect every 24 fast frames; idle/union cleanup is one full-panel GC16
   `umode=1`, which clears paused-frame ghosting and tab-bar residue. Full-panel

@@ -1,11 +1,26 @@
 # 07 — Verification checklist
 
+**In plain English:** Use this checklist after any change to confirm boot, SSH, KOReader, KinAMP, Bluetooth audio, browser cleanup and logs still behave as expected. Full restore commands live in a separate recovery document.
+
+**Risk:** low — this document is a verification checklist; most checks are read-only.
+
+## In this document
+- **7.1** How to use this checklist — status legend and links
+- **7.2** SSH / boot — early access and boot behavior
+- **7.3** KOReader UX — Home, Quick settings, frontlight, power/sleep
+- **7.4** KinAMP / X — on-demand X and Bluetooth picker
+- **7.5** Bluetooth stereo — mixer/PCM fields and listening tones
+- **7.6** Browser / e-ink — browser cleanup, waveform profiles, popup fix
+- **7.7** Debug logs — where to look when something fails
+
+## 7.1 How to use this checklist
+
 Status reflects what was tested during the original work; items marked
 "verify on your unit" are implemented but worth re-checking after any change.
 Files changed, backups and rollback procedures are in
-`docs/14-recovery-and-rollback.md`.
+`docs/14-recovery-and-rollback.md` section 14.4.
 
-### SSH / boot
+## 7.2 SSH / boot
 
 - [x] Root SSH on port 22 works early after boot:
   `ssh -p 22 root@<kindle-ip>` (replace with the Kindle's DHCP address).
@@ -27,7 +42,7 @@ grep -E 'MemFree|MemAvailable' /proc/meminfo
 ls -l /etc/upstart/*.disabled
 ```
 
-### KOReader UX
+## 7.3 KOReader UX
 
 - [x] Home = History cover grid titled "Home / Recently read"; closing a book
       returns Home; house icon returns Home; `.sh`/non-book entries hidden.
@@ -41,10 +56,10 @@ ls -l /etc/upstart/*.disabled
 - [x] Exit → Sleep / power button enters `Screen Saver` → `Ready to suspend` →
       kernel `mem` suspend; a short power-button press wakes to KOReader with
       frontlight, Wi-Fi and Bluetooth daemons intact (see
-      `docs/10-sleep-and-powerd.md`). Auto-suspend is enabled (`600` s) with the
+      `docs/10-sleep-and-powerd.md` section 10.2). Auto-suspend is enabled (`600` s) with the
       patched `powerd`; KOReader resets powerd's t1 timer every 4 min.
 
-### KinAMP / X
+## 7.4 KinAMP / X
 
 - [x] Opening `kinamp.sh` from KOReader stops KOReader, starts X, launches
       KinAMP; closing KinAMP stops X and brings KOReader back.
@@ -55,7 +70,7 @@ ls -l /etc/upstart/*.disabled
       your headset; direct `lipc-set-prop ... Connect <MAC>` verified during
       investigation).
 
-### Bluetooth stereo
+## 7.5 Bluetooth stereo
 
 - [x] `audiomgrd` logs `OutputDataTrans:r 48000 n 2` and mixer playOut ring has
       L/R separation.
@@ -65,7 +80,7 @@ ls -l /etc/upstart/*.disabled
       the right ear (WH-CH720N).
 - [x] `verify_bt_stereo.lua` reports `OK: stereo PCM feeding configured`.
 
-### Browser / e-ink cleanup
+## 7.6 Browser / e-ink cleanup
 
 - [x] Browser launch from KOReader starts Chromium on the on-demand Y8 X
       session; closing returns to KOReader with 8 bpp restored.
@@ -85,7 +100,7 @@ ls -l /etc/upstart/*.disabled
       waveform until boot/browser profile switching is wired.
 - [x] Original `/mnt/wfm` partition untouched; original waveform reload verified.
 
-## Debug logs
+## 7.7 Debug logs
 
 - `/tmp/kinamp_run.log` — KinAMP GUI/startkinamp output
 - `/tmp/kinamp_bt.log` — `bt_menu.lua` log

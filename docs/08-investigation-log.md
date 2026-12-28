@@ -1,9 +1,25 @@
 # 08 — Investigation log / dead ends (useful lead for the next person)
 
+**In plain English:** A historical record of the dead ends, surprising failures and lessons from building this setup, grouped by topic. It is reference/history rather than a how-to guide.
+
+**Risk:** low — historical reference only; do not follow old experiments as instructions.
+
+## In this document
+- **8.1** Purpose — why this log exists
+- **8.2** Boot / upstart — boot-chain findings
+- **8.3** On-demand X / KinAMP — window and launch lessons
+- **8.4** Frontlight / poweroff — sysfs and screen-clear findings
+- **8.5** Bluetooth stereo — root-cause investigation trail
+- **8.6** Sleep / powerd pbisplash — suspend debugging
+- **8.7** Home/History stale entry + KinAMP logo — cleanup trail
+- **8.8** Lessons — distilled takeaways
+
+## 8.1 Purpose
+
 Chronological-ish notes of what was tried, what failed, and why the final setup
 looks the way it does.
 
-## Boot / upstart
+## 8.2 Boot / upstart
 
 - The jailbroken device had `USBNetwork` (USB Ethernet) and KOReader; early
   attempts used serial/USB shell, then dropbear on `:3333` and `:3344`.
@@ -37,7 +53,7 @@ looks the way it does.
 - Do not use `eips --help` (hangs on this device). BusyBox `ps -o` is not
   supported; read `/proc/<pid>/comm`/`stat` or use `pidof`.
 
-## On-demand X / KinAMP
+## 8.3 On-demand X / KinAMP
 
 - Stock `x.conf` (`start on x_should_start`) started lxinit/blanket/Xorg/awesome
   ~22 s into boot, stealing the framebuffer/white blanket from KOReader. Final:
@@ -60,7 +76,7 @@ looks the way it does.
 - The correct LIPC property for paired devices is `ListPaired` (hash array
   argument via `access_hash_property`); `ListPairedDevices` is not registered.
 
-## Frontlight / poweroff
+## 8.4 Frontlight / poweroff
 
 - With the framework stopped, `powerd` LIPC properties (`flIntensity`,
   `currentAmberLevel`) no longer reliably change the fp9966 LED, and KOReader's
@@ -72,7 +88,7 @@ looks the way it does.
 - Poweroff initially left the last KOReader status page visible on e-ink after
   `/sbin/poweroff`; added `fbink -q -k -w` (clear to white) before poweroff.
 
-## Bluetooth stereo
+## 8.5 Bluetooth stereo
 
 - First observed: even left-only WAV played in both ears. Initial hypothesis was
   KinAMP/mixer output mono.
@@ -84,7 +100,7 @@ looks the way it does.
 - Then a mistaken attempt patched `libbluetooth.so` defaults to mono; reverted
   to stock (`5607a4...`). SBC channel-mode mapping clarified:
   Mono `0x08`, Dual `0x04`, Stereo `0x02`, Joint `0x01`. Stock default was
-  Joint Stereo; forced plain Stereo at `0xde770` (`ldrb r2,[r10,#0xa]` ->
+  Joint Stereo; forced plain Stereo at `0xde770` (`ldrb r2,[r10,#0xa]` →
   `mov r2,#2`), producing `libbluetooth.stereo2` (`1ef162e4...`), yet audio was
   still in both ears.
 - Memory snapshots of `btmanagerd` during left-only playback showed:
@@ -102,16 +118,16 @@ looks the way it does.
 - Traced the `num_channel=1` back to `btif_a2dp_setup_codec` (`0xdbf94`):
   `0xdbfe8: mov r3,#1; strh r3,[r11,#-88]` (local codec/PCM info struct at
   offset +4 = num_channel). Changed `mov r3,#1` to `mov r3,#2`
-  (`0130a0e3` -> `0230a0e3`). That intermediate two-patch build had md5
+  (`0130a0e3` → `0230a0e3`). That intermediate two-patch build had md5
   `57a97331bccddd3f78bc35408207c492` (backed up as
   `libbluetooth.so.stereo3-numch2`). The final build reverts the optional SBC
   mode force and keeps only `0xdbfe8`; final md5
-  `54bc2242507b184920c31b714af77e74` (see `docs/06-bluetooth-stereo.md`).
+  `54bc2242507b184920c31b714af77e74` (see `docs/06-bluetooth-stereo.md` section 6.4.1).
 - After fixing `num_channel=2`, runtime showed PCM feeding 48 kHz/2ch/16-bit and
   SBC channels=2/mode=2. Listening test confirmed left-only tone only in the left
   ear (and right-only in right ear) — "it works :D".
 
-## Sleep / powerd pbisplash
+## 8.6 Sleep / powerd pbisplash
 
 - Exit → Sleep was a no-op while the framework was stopped; `powerd` logged
   `I def:pbisplash::Splash screen is on.  Ignoring power button` for every
@@ -135,7 +151,7 @@ looks the way it does.
   for `initctl status koreader` to show `stop/waiting` (or reboot) instead. A
   racing restart during testing caused an unexpected reboot.
 
-## Home/History stale entry + KinAMP logo
+## 8.7 Home/History stale entry + KinAMP logo
 
 - History/Home showed `/mnt/us/koreader-backup-v2024.11.tar` even though the
   file had been moved to `/mnt/us/backups/`. The entry was still in
@@ -151,7 +167,7 @@ looks the way it does.
 - The earlier `FileManager:goHome` override alone was a no-op on KOReader
   2026.07.1 because `FileManager:onHome` calls `file_chooser:goHome()` directly.
 
-## Lessons
+## 8.8 Lessons
 
 - Verify binary md5s before and after every patch; keep stock copies in two
   places (`/mnt/us` and `/var/local/koreader-ux-backup`).

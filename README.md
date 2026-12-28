@@ -1,23 +1,59 @@
 # Kindle PW5 (malbec, FW 5.17.1.0.3) fast-boot + KOReader + KinAMP + stereo Bluetooth
 
 Notes, configs and binary patch recipes from turning a jailbroken Kindle Paperwhite 5
-into a fast-booting KOReader device with on-demand X (KinAMP), working Bluetooth
-controls and **real stereo** A2DP audio.
+into a fast-booting KOReader e-reader and music player with on-demand X
+(KinAMP), working Bluetooth controls, **real stereo** A2DP audio, Navidrome
+streaming and a tuned Chromium 112 browser.
 
 The device is already jailbroken and has KOReader installed at `/mnt/us/koreader`.
 This repo documents the edits made on top of that base; it does not include the
 jailbreak, Amazon firmware, credentials or the user's book library.
 
-**If you are an AI or a new contributor, start with
-[`docs/00-ai-handoff.md`](docs/00-ai-handoff.md)** — it is the explicit state
-snapshot, exact patch offsets, verified behavior and gotchas list designed to
-keep you from re-discovering everything from scratch.
+## Start here
+
+**What this is:** a practical, reproducible reference for a customized Kindle
+PW5: what was changed, why, how to verify it, and how to roll it back. It is
+deliberately reference-heavy — tables, offsets and command blocks are lookup
+material, not required reading.
+
+**What it does now:**
+
+- Boots straight into KOReader in ~20–21 s with no Amazon home or X server.
+- Brings up root SSH on port 22 very early during boot.
+- Gives KOReader a Kindle-like Home/History screen, Quick settings shade, sysfs
+  frontlight and working Exit → Power off/Reboot.
+- Launches KinAMP (music) and Chromium 112 (web) on demand through the same X
+  session, returning to KOReader when they exit.
+- Plays true left/right stereo over Bluetooth with a GTK device picker.
+- Streams a Navidrome library from KOReader/KinAMP over Wi-Fi.
+- Sleeps and wakes reliably with the power button, auto-suspend and a patched
+  `powerd`, keeping Wi-Fi and Bluetooth daemons alive.
+- Runs Chromium 112 on the native 8-bit e-ink display with A2 speed, periodic
+  partial cleanup and full-panel GC16 idle cleanup; optimized waveform profiles
+  for browser and KOReader are staged for lifecycle integration.
+
+**How to read this repo:**
+
+- **Just curious:** read this page, then `docs/00-ai-handoff.md` section 0.1
+  ("The short version"), then skim topic docs by interest or check
+  `docs/glossary.md`.
+- **Repairing/changing something:** read `00` section 0.1, then `00` section
+  0.6 ("Hard-won gotchas"), then the topic doc for that feature; keep
+  `docs/14-recovery-and-rollback.md` handy before editing.
+- **AI agent / new maintainer:** read `docs/00-ai-handoff.md` completely, then
+  the relevant topic docs; use each doc's numbered section map as the lookup
+  index and `docs/07-verification.md` before/after changes.
+
+**Canonical state snapshot, offsets, verified behavior and gotchas:**
+[`docs/00-ai-handoff.md`](docs/00-ai-handoff.md).
 
 Third-party licenses and provenance (KinAMP GPL-3.0, KOReader AGPL-3.0,
 Chromium BSD-3-Clause, Amazon firmware exclusions) are documented in
 [`ATTRIBUTION.md`](ATTRIBUTION.md) and [`LICENSES/`](LICENSES/).
 
-## Target device
+## Technical reference
+
+### Target device
 
 | | |
 |---|---|
@@ -32,40 +68,74 @@ Chromium BSD-3-Clause, Amazon firmware exclusions) are documented in
 Rootfs is read-only by default. Run `mntroot rw` before touching `/etc` or `/usr`
 and keep backups on `/mnt/us` or `/var/local`.
 
-## What changed (summary)
+### What changed (overview)
 
-| Area | Files / offsets | Effect |
-|---|---|---|
-| Fast boot / splash | `/etc/upstart/splash` (stubs), `koreader.conf`, `koreader.sh` (skip pillow disable LIPC wait), `x.conf` (`start on manual_x`) | Boot straight into KOReader in ~20–21 s, no X, ~223–370 MB `MemAvailable` depending on state |
-| Boot chain | `jobman_recovery.conf.disabled`, `system_setup_after_shpm.conf` (`start on started system_setup`) | Remove third-party jobman recovery delay and keep Amazon setup chain running |
-| SSH | `koreader.conf` (dropbear on `:22`, iptables), `/etc/motd` emptied | Early root SSH, no login NOTICE/ERROR popup |
-| Memory / swap | `koreader.conf`: early `/dev/zram0` reset + `disksize=536870912` + `mkswap`/`swapon`; `browser112/chrome112.sh` memory flags | 512 MiB compressed RAM swap (`lzo`, swappiness 60) ready before KOReader/Chromium; no disk swap (`/mnt/us` is FUSE/FAT-like); see `docs/11-memory-and-swap.md` |
-| KOReader UX | `patches/2-kindle-{home,quick-settings,frontlight-sysfs,exit-reboot}.lua`, `settings.reader.lua`, `settings/gestures.lua` | Kindle-like Home, Quick settings shade, sysfs frontlight, poweroff screen blank, tuned e-ink settings |
-| KinAMP launch | `/mnt/us/documents/kinamp.sh` wrapper, `x.conf` manual start | X runs only while KinAMP is open; closing KinAMP stops X and restarts KOReader |
-| KinAMP Bluetooth picker | `KinAMP` binary patch at `0x86a0`; `bt_menu.lua`, `bt_menu.sh` | Bluetooth button opens GTK device picker instead of hanging on stopped `com.lab126.pillow` |
-| Stereo audio (mixer) | `audiomgrd` at `0x5edc` (`mov r2,#1` → `mov r2,#2`) | Mixer output / UIPC stream is 2-channel stereo (48 kHz) |
-| Stereo audio (A2DP) | `libbluetooth.so` at `0xdbfe8` (`num_channel=1` → `2`) | Fixes root cause: PCM feeding told the SBC upsampler it was mono; L/R now preserved. Stock SBC negotiation is kept so both WH-CH720N (Stereo) and JBL Charge 5 (Joint Stereo) work |
-| Navidrome streaming | `kinamp.koplugin/kinamp_navidrome*.lua`, patched `kinamp_backend.lua`/`kinamp_player.lua`/`main.lua` | Browse/stream albums, playlists, random songs and search from Navidrome over HTTP(S) through KinAMP-minimal; config in `/mnt/us/KinAMP/.navidrome.conf` (not in repo) |
-| Sleep / auto-suspend | `/usr/bin/powerd` at `0x14888` (`mov r0,#1; bx lr`), `settings.reader.lua` (`auto_suspend_timeout_seconds = 600`) | powerd's boot-splash/framework-ready check no longer blocks the power button when the Amazon framework is stopped; Exit → Sleep, auto-suspend and power-button wake work |
-| Chromium 112 browser | `browser112/` launcher + KOReader plugin; Y8 source patch; `eink_tune.c`; waveform profile generator | Armhf Chromium 112 on the on-demand Y8 X session; refresh cleanup, restore-pages bubble fix, scoped waveform profiles staged — see below and `docs/12-browser-performance.md` / `docs/13-eink-panel-and-waveform.md` |
+| Area | Effect |
+|---|---|
+| Fast boot / splash | Boots straight into KOReader in ~20–21 s, no X or Amazon home |
+| Boot chain | Removes third-party jobman recovery delay while keeping the Amazon setup chain |
+| SSH | Early root SSH on port 22 with no login banner |
+| Memory / swap | 512 MiB compressed zram swap ready before KOReader/Chromium; no disk swap by default |
+| KOReader UX | Kindle-like Home, Quick settings, sysfs frontlight, poweroff screen blank and tuned e-ink settings |
+| KinAMP launch | On-demand X only while KinAMP is open; returns to KOReader on exit |
+| KinAMP Bluetooth picker | Bluetooth button opens a GTK device picker instead of hanging on stopped `pillow` |
+| Stereo audio | Mixer output and Bluetooth PCM feeding are true 2-channel stereo; stock SBC negotiation kept |
+| Navidrome streaming | Browse and stream albums, playlists, random songs and search through KinAMP-minimal |
+| Sleep / auto-suspend | Power button, Exit → Sleep, auto-suspend and wake work with the Amazon framework stopped |
+| Chromium 112 browser | Armhf Chromium 112 on the on-demand Y8 X session with refresh cleanup, restore-bubble fix and staged waveform profiles |
 
-### Browser / e-ink notes
+Feature details and file/offset references live in the topic docs linked from
+the repo map below; the canonical device state is in
+`docs/00-ai-handoff.md`.
 
-- Chromium 112 browser path, `eink_tune` cleanup policy, video artifact findings and benchmarks: `docs/12-browser-performance.md`.
-- Panel timing, hwtcon probes, waveform format/stress results and scoped profiles: `docs/13-eink-panel-and-waveform.md`.
-- Production still uses the stock waveform; browser (7-frame zone-7 A2) and KOReader (8-frame zone-7 A2 + zero-hold trims) profile files are uploaded under `/mnt/us/browser112/`, reload-tested and awaiting lifecycle wiring.
+### Binary patches at a glance
 
-## Repo map
+Run `tools/patch_binaries.py` on stock binaries dumped from the Kindle:
+
+```sh
+python3 tools/patch_binaries.py \
+  --audiomgrd /path/to/stock/audiomgrd \
+  --libbluetooth /path/to/stock/libbluetooth.so \
+  --kinamp /path/to/stock/KinAMP \
+  --powerd /path/to/stock/powerd \
+  --outdir out/
+```
+
+| Binary | Stock md5 | Patched md5 | Patch sites |
+|---|---|---|---|
+| `/usr/bin/audiomgrd` | `749d1f61e6ec7359b756b9eac5b4740c` | `3255f775a1c65a9b1f9e151a81d1a3b0` | `0x5edc`: `0120a0e3` → `0220a0e3` (`mov r2,#1` → `mov r2,#2`) |
+| `/usr/lib/libbluetooth.so` | `5607a4b1e0bb44ce22f0bfa17a6d17db` | `54bc2242507b184920c31b714af77e74` | `0xdbfe8`: `0130a0e3` → `0230a0e3` (`num_channel=1` → `2`); stock SBC mode negotiation kept (`0xde770` reverted) |
+| `/mnt/us/KinAMP/KinAMP` | `9b5a05bf72a038882a7dfb7cf9fb07bd` | `f4b815242d3765537d020550dd70ffcb` | `0x86a0`: 74-byte Thumb routine → `system("sh /mnt/us/KinAMP/bt_menu.sh >/dev/null 2>&1 &")` |
+| `/usr/bin/powerd` | `9d18603a3fd714f4143741e1fdcb522a` | `f9dbdfc482afc5acc9541ed1ec05b2da` | `0x14888`: helper → `mov r0,#1; bx lr` (`0100a0e31eff2fe1`), clears `pbisplash` gate when Amazon framework is stopped |
+
+On-device quick recipes (after `mntroot rw`, with backups made):
+
+```sh
+# audiomgrd (2-channel mixer output)
+printf '\002\040\240\343' | dd of=/usr/bin/audiomgrd bs=1 seek=$((0x5edc)) conv=notrunc
+
+# libbluetooth.so (PCM num_channel=2; leave SBC mode negotiation stock)
+printf '\002\060\240\343' | dd of=/usr/lib/libbluetooth.so bs=1 seek=$((0xdbfe8)) conv=notrunc
+
+# powerd (treat boot splash as cleared without the Amazon framework)
+printf '\001\000\240\343\036\377\057\341' | dd of=/usr/bin/powerd bs=1 seek=$((0x14888)) conv=notrunc
+```
+
+(`printf` octal escapes: `\002\060\240\343` = `02 30 a0 e3`.) For `KinAMP`, use
+the Python patcher — the embedded string and Thumb call sequence are easier to
+get right that way.
+
+### Repo map
 
 ```
 README.md                              this file
-docs/00-ai-handoff.md                  START HERE for AI/humans: state snapshot, offsets, verified behavior, gotchas
+docs/00-ai-handoff.md                  START HERE: state snapshot, offsets, verified behavior, gotchas
 docs/01-fast-boot-and-ssh.md           splash, upstart chain, early KOReader/zram hook, SSH/motd, profile
 docs/02-koreader-ux.md                 Home/History, Quick settings, settings/gestures
 docs/03-frontlight-poweroff.md         sysfs frontlight patch + Exit poweroff/reboot clear
 docs/04-on-demand-x-and-kinamp.md      manual_x, kinamp.sh wrapper, KinAMP binary patch
-docs/05-bluetooth-picker.md            bt_menu.lua/sh GTK picker details
-docs/06-bluetooth-stereo.md            root cause, offsets, verification, test tones
+docs/05-bluetooth-picker.md            bt_menu.lua/sh GTK picker details + device switching
+docs/06-bluetooth-stereo.md            root cause, offsets, verification, test tones, headset behavior
 docs/07-verification.md                device verification checklist
 docs/08-investigation-log.md           historical dead ends / lessons learned
 docs/09-navidrome.md                   Navidrome/Subsonic streaming browser in the KinAMP plugin
@@ -74,6 +144,7 @@ docs/11-memory-and-swap.md             zram 512 MiB swap, inspection, resizing, 
 docs/12-browser-performance.md         browser/video performance, damage/paint path, eink_tune cleanup, browser artifact findings
 docs/13-eink-panel-and-waveform.md     panel timing, hwtcon probes, waveform format, stress results, scoped profiles
 docs/14-recovery-and-rollback.md       files changed, backup list, restore commands
+docs/glossary.md                       one-line definitions of jargon used across the docs
 docs/legacy_boot_timeline_sample.txt   one old boot trace kept for reference
 
 LICENSE                                GNU GPL v3.0-or-later for this repo's original content
@@ -101,79 +172,8 @@ tools/device-debug/                    small LuaJIT /proc/<pid>/mem helpers used
 ```
 
 `device/` mirrors the device paths, so a file at `device/etc/upstart/x.conf`
-belongs at `/etc/upstart/x.conf`.
-
-## Binary patches at a glance
-
-Run `tools/patch_binaries.py` on stock binaries dumped from the Kindle:
-
-```sh
-python3 tools/patch_binaries.py \
-  --audiomgrd /path/to/stock/audiomgrd \
-  --libbluetooth /path/to/stock/libbluetooth.so \
-  --kinamp /path/to/stock/KinAMP \
-  --powerd /path/to/stock/powerd \
-  --outdir out/
-```
-
-| Binary | Stock md5 | Patched md5 | Patch sites |
-|---|---|---|---|
-| `/usr/bin/audiomgrd` | `749d1f61e6ec7359b756b9eac5b4740c` | `3255f775a1c65a9b1f9e151a81d1a3b0` | `0x5edc`: `0120a0e3` → `0220a0e3` (`mov r2,#1` → `mov r2,#2`) |
-| `/usr/lib/libbluetooth.so` | `5607a4b1e0bb44ce22f0bfa17a6d17db` | `54bc2242507b184920c31b714af77e74` | `0xdbfe8`: `0130a0e3` → `0230a0e3` (`num_channel=1` → `2`); stock SBC mode negotiation kept (0xde770 reverted) |
-| `/mnt/us/KinAMP/KinAMP` | `9b5a05bf72a038882a7dfb7cf9fb07bd` | `f4b815242d3765537d020550dd70ffcb` | `0x86a0`: 74-byte Thumb routine → `system("sh /mnt/us/KinAMP/bt_menu.sh >/dev/null 2>&1 &")` |
-| `/usr/bin/powerd` | `9d18603a3fd714f4143741e1fdcb522a` | `f9dbdfc482afc5acc9541ed1ec05b2da` | `0x14888`: helper → `mov r0,#1; bx lr` (`0100a0e31eff2fe1`), clears `pbisplash` gate when Amazon framework is stopped |
-
-On-device quick recipes (after `mntroot rw`, with backups made):
-
-```sh
-# audiomgrd (2-channel mixer output)
-printf '\002\040\240\343' | dd of=/usr/bin/audiomgrd bs=1 seek=$((0x5edc)) conv=notrunc
-
-# libbluetooth.so (PCM num_channel=2; leave SBC mode negotiation stock)
-printf '\002\060\240\343' | dd of=/usr/lib/libbluetooth.so bs=1 seek=$((0xdbfe8)) conv=notrunc
-
-# powerd (treat boot splash as cleared without the Amazon framework)
-printf '\001\000\240\343\036\377\057\341' | dd of=/usr/bin/powerd bs=1 seek=$((0x14888)) conv=notrunc
-```
-
-(`printf` octal escapes: `\002\060\240\343` = `02 30 a0 e3`.) For `KinAMP`, use the Python patcher — the embedded string and
-Thumb call sequence are easier to get right that way.
-
-## Result / verification snapshot
-
-- **Boot**: `reader.lua` running ~20–21 s after boot, `Xorg` not running, ~223 MB
-  `MemAvailable` in the original idle snapshot (~350–370 MB observed later).
-- **Swap**: `/proc/swaps` shows `/dev/zram0` 512 MiB (`524284` kB), `lzo`,
-  swappiness 60, 0 used at idle; no disk swap configured (but direct VFAT swap
-  file on `/mnt/base-us` is supported by this kernel — see `docs/11-memory-and-swap.md`).
-- **SSH**: `ssh -p 22 root@<kindle-ip>` works early, no banner noise.
-- **KOReader**: Home = History cover grid ("Home / Recently read"), top-right
-  corner tap opens Quick settings, sysfs frontlight slider persists to
-  `/mnt/us/frontlight.conf`, Exit → Power off blanks the e-ink screen.
-- **KinAMP**: Bluetooth button opens picker; closing KinAMP stops X and returns
-  to KOReader.
-- **Stereo**: with WH-CH720N, left-only test tone plays
-  only in the left ear and right-only tone only in the right ear; runtime
-  checks show `sampling_freq=48000, num_channel=2, bit_per_sample=16` and SBC
-  `channels=2, mode=2 (Stereo)`.
-- **Sleep**: with the patched `powerd`, Exit → Sleep (or `powerButton` LIPC)
-  goes `Active` → `Screen Saver` → `Ready to suspend` → kernel `mem` suspend;
-  a short power-button press wakes to KOReader with frontlight, Wi-Fi and
-  Bluetooth daemons intact. Auto-suspend is enabled at 600 s and resets powerd's
-  t1 timer every 4 min.
-- **Browser**: KOReader Tools → Web browser launches Chromium 112 on the
-  on-demand 8-bit Y8 Xorg session with the on-screen keyboard anchored at the
-  bottom; closing Chromium stops X and returns to KOReader. The X session
-  preloads `/mnt/us/browser112/eink_tune.so`, which resets the hwtcon
-  `update_flags` byte left set by KOReader/FBInk, forces A2 on large partial
-  refreshes, runs non-flashing partial AUTO cleanup every 24 fast frames, and
-  uses a full-panel GC16 `update_mode=1` idle/union cleanup to clear
-  paused-frame/tab-bar ghosting. `chrome112.sh` suppresses the “Restore pages?”
-  bubble after its SIGKILL exit. Scoped optimized waveform profiles
-  (/mnt/us/browser112/400_B158_browser.bin.gz and ..._koreader.bin.gz) are
-  generated and reload-tested, with stock fallback; production still uses the
-  stock waveform until boot/browser profile switching is wired (see
-  `docs/12-browser-performance.md` and `docs/13-eink-panel-and-waveform.md`).
+belongs at `/etc/upstart/x.conf`. (The `README.md` line is the repo root file;
+it is listed here only for completeness.)
 
 ## License
 

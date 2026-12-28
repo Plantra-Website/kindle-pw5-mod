@@ -1,5 +1,17 @@
 # 06 — Real stereo Bluetooth audio (the "dual channel" fix)
 
+**In plain English:** Bluetooth audio was duplicating the left channel into both ears. Two small binary patches make the mixer output truly stereo and stop the Bluetooth PCM path from treating the stream as mono, giving real left/right stereo.
+
+**Risk:** medium — edits system audio/Bluetooth binaries; back up stock files and verify MD5s before installing.
+
+## In this document
+- **6.1** What was wrong and what changed — read this first
+- **6.2** How the patches work — mixer output and PCM channel count
+- **6.3** Deploy and test — restart daemons and verify left/right tones
+- **6.4** Reference — hashes, headset behavior, notes and backups
+
+## 6.1 What was wrong and what changed
+
 Symptom before the fix: every file played in **both ears**, even a left-only or
 right-only test WAV. The mixer/ring buffers looked stereo, yet the headset got
 duplicated left-channel audio.
@@ -11,17 +23,19 @@ Audio path on this Kindle:
 
 ```
 KinAMP (GUI or KinAMP-minimal)
-  -> mixer input stream "Music" (/dev/shm/mstream<kinamp_pid>_*)
-  -> audiomgrd / Mixer_OutputDataTrans
-  -> mixer playOut ring (/dev/shm/mstream<audiomgrd_pid>_3718)
-  -> UIPC PCM to btmanagerd
-  -> /usr/lib/libbluetooth.so: btif_media_aa_read_feeding
-  -> SBC encoder -> A2DP -> headset
+  → mixer input stream "Music" (/dev/shm/mstream<kinamp_pid>_*)
+  → audiomgrd / Mixer_OutputDataTrans
+  → mixer playOut ring (/dev/shm/mstream<audiomgrd_pid>_3718)
+  → UIPC PCM to btmanagerd
+  → /usr/lib/libbluetooth.so: btif_media_aa_read_feeding
+  → SBC encoder → A2DP → headset
 ```
 
 Two separate mono assumptions had to be fixed.
 
-## Patch 1 — `audiomgrd`: 2-channel mixer output
+## 6.2 How the patches work
+
+### 6.2.1 Patch 1 — `audiomgrd`: 2-channel mixer output
 
 `/usr/bin/audiomgrd` had `Mixer_OutputDataTrans` forcing the output stream to
 1 channel. At file offset `0x5edc`:
@@ -48,7 +62,7 @@ And the raw UIPC buffer in `btmanagerd` (`libbluetooth` base + `0x205550` +
 `0x968`) contained proper interleaved stereo for `test_left_channel.wav`:
 `(-147, 0, -94, 0, -40, 0, 13, 0, 67, 0, ...)`.
 
-## Patch 2 — `libbluetooth.so`: the actual both-ears root cause
+### 6.2.2 Patch 2 — `libbluetooth.so`: the actual both-ears root cause
 
 Even with stereo UIPC input, the SBC feeding path converted it to mono and then
 duplicated the left channel into both outputs. The cause is a **hardcoded 1
@@ -84,9 +98,9 @@ into the `PCM feeding` global struct at **libbluetooth base + `0x205550`**:
 codec rate and, at `0xdd280`, compares the SBC channel count (from SBC params at
 `F+0x3e`, 2) with the PCM feeding `num_channel` (`F+0x1e`, was 1):
 
-- If they match -> direct `UIPC_Read` into the feed buffer at `F+0x80`
+- If they match → direct `UIPC_Read` into the feed buffer at `F+0x80`
   (rate already 48 kHz, no resampling needed).
-- If they differ -> conversion/upsample path: reads UIPC to `F+0x968`, calls
+- If they differ → conversion/upsample path: reads UIPC to `F+0x968`, calls
   `bta_av_sbc_init_up_sample(sampling_freq=48000, rate=48000, bits=16, channels=1)`
   at `0x89bcc`, which with `channels == 1` selects
   `bta_av_sbc_up_sample_16m` (`0x896d4`). That "mono to stereo" upsampler writes
@@ -113,10 +127,10 @@ Offsets in the same `libbluetooth.so`:
 | `bta_av_sbc_up_sample_8s` | `0x89860` |
 | `bta_av_sbc_up_sample_8m` | `0x89a30` |
 
-### Optional SBC mode forcing (`0xde770`) — not used
+#### 6.2.2.1 Optional SBC mode forcing (`0xde770`) — not used
 
 `libbluetooth.so` stock already negotiates SBC channel mode with the headset.
-A debug patch at `0xde770` (`ldrb r2, [r10, #0xa]` -> `mov r2, #2`) forcing
+A debug patch at `0xde770` (`ldrb r2, [r10, #0xa]` → `mov r2, #2`) forcing
 plain Stereo was tested and then **reverted**: with it forced, the JBL Charge 5
 connected but produced no sound; with stock negotiation JBL uses Joint Stereo
 (mode 3) and WH-CH720N uses Stereo (mode 2), both two-channel with proper L/R.
@@ -133,19 +147,9 @@ Final SBC params at `F+0x38` (`libbluetooth` base + `0x205588`) after fix:
 | `+6` | channels | `2` |
 | `+8` | blocks | `16` |
 
-## Final libbluetooth.so hashes
+## 6.3 Deploy and test
 
-- Stock md5: `5607a4b1e0bb44ce22f0bfa17a6d17db`
-- Patched md5: `54bc2242507b184920c31b714af77e74`
-- Patch: `0xdbfe8` (`0130a0e3` -> `0230a0e3`, `num_channel=1 -> 2`);
-  `0xde770` SBC-mode force is **not applied** (reverted).
-- Backups: `/var/local/koreader-ux-backup/libbluetooth.so.orig` (stock);
-  final patched build is installed at `/usr/lib/libbluetooth.so` (md5
-  `54bc2242507b184920c31b714af77e74`). The earlier two-patch intermediate build
-  is kept as `/var/local/koreader-ux-backup/libbluetooth.so.stereo3-numch2`
-  (md5 `57a97331bccddd3f78bc35408207c492`).
-
-## Deploy + restart
+### 6.3.1 Deploy + restart
 
 ```sh
 mntroot rw
@@ -167,7 +171,7 @@ lipc-set-prop -s com.lab126.btfd Connect AA:BB:CC:DD:EE:FF
 dependency; just verify the daemons are running and `BTstate` is 1 or 2, then
 connect the headset.)
 
-## Test tones and listening check
+### 6.3.2 Test tones and listening check
 
 `tools/make_test_tones.py` generates two 60 s, 44.1 kHz, 16-bit stereo WAVs at
 440 Hz:
@@ -208,14 +212,28 @@ struct; `dumpmem.lua` can snapshot 8 KiB from `0x205550` and look at:
 - `F+0x80` feed buffer / `F+0xb68` upsample destination (should NOT be
   `x,x,0,0` duplicated after the fix)
 
-## Known headset behavior
+## 6.4 Reference: hashes, fields, headset behavior and backups
+
+### 6.4.1 Final libbluetooth.so hashes
+
+- Stock md5: `5607a4b1e0bb44ce22f0bfa17a6d17db`
+- Patched md5: `54bc2242507b184920c31b714af77e74`
+- Patch: `0xdbfe8` (`0130a0e3` → `0230a0e3`, `num_channel=1 → 2`);
+  `0xde770` SBC-mode force is **not applied** (reverted).
+- Backups: `/var/local/koreader-ux-backup/libbluetooth.so.orig` (stock);
+  final patched build is installed at `/usr/lib/libbluetooth.so` (md5
+  `54bc2242507b184920c31b714af77e74`). The earlier two-patch intermediate build
+  is kept as `/var/local/koreader-ux-backup/libbluetooth.so.stereo3-numch2`
+  (md5 `57a97331bccddd3f78bc35408207c492`).
+
+### 6.4.2 Known headset behavior
 
 JBL Charge 5 requires stock SBC negotiation (uses Joint Stereo, mode 3);
 WH-CH720N negotiates Stereo (mode 2). Both are two-channel and preserve L/R.
 This matches the final `libbluetooth.so` build with only the `0xdbfe8`
 `num_channel=2` patch (`0xde770` SBC-mode forcing reverted).
 
-## Notes / gotchas
+### 6.4.3 Notes / gotchas
 
 - Bluetooth daemons (`btmanagerd`, `acsbtfd`, `wmt_service`, `audiomgrd`) must
   stay running; do not add them to the RAM-saver stop list in `koreader.conf`.

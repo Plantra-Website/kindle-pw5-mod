@@ -1,14 +1,28 @@
 # 05 — KinAMP Bluetooth device picker (`bt_menu`)
 
+**In plain English:** KinAMP's Bluetooth button opens a small GTK dialog listing paired devices so you can connect/disconnect a headset without the stopped Amazon pairing wizard.
+
+**Risk:** low — user-space Lua/shell files and the KinAMP launcher patch; no new system binaries.
+
+## In this document
+- **5.1** What this does — overview and files
+- **5.2** How `bt_menu` works — GTK/Pango setup, window layer, LIPC and UI flow
+- **5.3** Testing the picker — on-device checks
+- **5.4** Reference — switching behavior and caveats
+
+## 5.1 What this does
+
 KinAMP's Bluetooth button now launches a small GTK2 dialog instead of calling
 the stopped `com.lab126.pillow` pairing wizard. Files live in `/mnt/us/KinAMP/`:
 
 - `bt_menu.sh`
 - `bt_menu.lua`
 - `KinAMP` patched to call `system("sh /mnt/us/KinAMP/bt_menu.sh ...")` (see
-  `docs/04-on-demand-x-and-kinamp.md`)
+  `docs/04-on-demand-x-and-kinamp.md` section 4.3)
 
-## `bt_menu.sh`
+## 5.2 How `bt_menu` works
+
+### 5.2.1 `bt_menu.sh`
 
 ```sh
 #!/bin/sh
@@ -17,13 +31,13 @@ export DISPLAY="${DISPLAY:-:0}"
 exec /mnt/us/koreader/luajit /mnt/us/KinAMP/bt_menu.lua >>/tmp/kinamp_bt.log 2>&1
 ```
 
-## `bt_menu.lua`
+### 5.2.2 `bt_menu.lua`
 
 A standalone LuaJIT script using KOReader's `luajit` and `libopenlipclua` plus
 **GTK2 via FFI** (the Kindle ships `libgtk-x11-2.0.so.0` and friends for the
 Amazon GUI). Full file in `device/mnt/us/KinAMP/bt_menu.lua`.
 
-### GTK/Pango setup (important on Kindle)
+#### 5.2.2.1 GTK/Pango setup (important on Kindle)
 
 The script sets `package.cpath` to include `/mnt/us/koreader/common` and
 `/mnt/us/koreader/libs`, then **preloads these libraries globally** before
@@ -44,7 +58,7 @@ Without those preloads, GTK's lazy Pango/fontconfig init segfaults when loaded
 from LuaJIT FFI (verified on-device). Keep them in this order before
 `gtk_window_new`.
 
-### Window title / layer
+#### 5.2.2.2 Window title / layer
 
 ```lua
 gtk.gtk_window_set_title(win, "L:D_N:dialog_ID:com.kbarni.kinamp.bt")
@@ -55,7 +69,7 @@ lab126 layer name (`L:...`). Without the `L:` prefix the dialog exists but is
 hidden and blanket's white background covers KinAMP. `D_N:dialog` is the dialog
 layer. Window is 900×640, centered, keep-above, modal-ish.
 
-### LIPC properties used
+#### 5.2.2.3 LIPC properties used
 
 Bluetooth service: `com.lab126.btfd`
 
@@ -72,7 +86,7 @@ Important: the property is **`ListPaired`**, not `ListPairedDevices`
 names (`bd_address`, `bd_name`, `is_connected`) come from the Lua hash-array
 table conversion; `bt_menu.lua` tolerates missing fields.
 
-### UI/logic
+#### 5.2.2.4 UI/logic
 
 - Reads radio state and paired list before creating the window.
 - Header: "Bluetooth" + subtitle "Connected: <name>" / "Paired devices" /
@@ -87,9 +101,9 @@ table conversion; `bt_menu.lua` tolerates missing fields.
   them while GTK holds the pointer (`g_signal_connect_data`).
 - All logging goes to stderr → `/tmp/kinamp_bt.log` (lines prefixed `bt_menu:`).
   Useful when debugging: `starting`, `gtk_init ok`, `lipc ok`,
-  `radio=... devices=...`, `window shown`, `Connect <mac> -> ...`.
+  `radio=... devices=...`, `window shown`, `Connect <mac> → ...`.
 
-## Testing the picker
+## 5.3 Testing the picker
 
 With KOReader running and KinAMP open (X running on `DISPLAY=:0`):
 
@@ -118,7 +132,9 @@ Devices paired during testing: WH-CH720N, JBL Charge 5, MPOW-059
 (auto-reconnect may try one of the others first; repeat Connect or turn BT
 off/on if needed).
 
-## Bluetooth device switching behavior
+## 5.4 Reference: LIPC, switching behavior and caveats
+
+### 5.4.1 Bluetooth device switching behavior
 
 KinAMP/KOReader Bluetooth connection handling on FW 5.17.1.0.3:
 
@@ -128,11 +144,11 @@ KinAMP/KOReader Bluetooth connection handling on FW 5.17.1.0.3:
 - `kinamp_bt.lua` / `bt_menu.lua`: btfd refuses to connect a second A2DP device
   while another is connected, so Connect first disconnects any other connected
   device, waits, then sends `Connect <MAC>`.
-- Verified: disconnect WH-CH720N -> Connect JBL Charge 5 -> `BTstate=2`,
+- Verified: disconnect WH-CH720N → Connect JBL Charge 5 → `BTstate=2`,
   `BTconnectedDevName=JBL Charge 5`, `bt_a2dp_hw:start_audio_datapath` and
   `BTIF_MEDIA_START_AA_TX` logged, stream playing.
 
-## Caveats
+### 5.4.2 Caveats
 
 - The picker only lists already-paired devices; there is no discovery/pairing
   UI (that stays in the stock Kindle Bluetooth settings if ever needed).

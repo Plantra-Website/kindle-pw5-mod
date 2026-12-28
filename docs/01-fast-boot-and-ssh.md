@@ -1,5 +1,17 @@
 # 01 — Fast boot, upstart chain and early SSH
 
+**In plain English:** The Kindle boots directly into KOReader in about 20 seconds without starting X or the Amazon home, while early SSH, compressed RAM swap and the Bluetooth daemons remain available. Most changes are small upstart and stubbing edits.
+
+**Risk:** medium — edits rootfs boot/upstart files; back them up and keep SSH recovery access.
+
+## In this document
+- **1.1** Goal and what changes — read this first
+- **1.2** Boot chain changes — splash, X trigger, jobman/setup chain
+- **1.3** Early KOReader hook, RAM saver and SSH — boot hook, fastboot patch, SSH cleanup, motd
+- **1.4** Reference — verified results and gotchas
+
+## 1.1 Goal and what changes
+
 Goal: boot from power-on straight into KOReader in ~20–21 s, without starting X
 or the Amazon Java home, while keeping Bluetooth daemons alive and bringing up
 root SSH on port 22 early.
@@ -7,7 +19,9 @@ root SSH on port 22 early.
 All edits below are on the read-only rootfs (`/etc`, `/usr`): run `mntroot rw`
 first and keep backups.
 
-## 1. Suppress the boot splash bar
+## 1.2 Boot chain changes
+
+### 1.2.1 Suppress the boot splash bar
 
 The splash helper functions are stubbed at the end of `/etc/upstart/splash`
 (see `device/etc/upstart/splash`):
@@ -24,7 +38,7 @@ Kindle doesn't spend boot time driving the splash progress bar. `/etc/upstart/sp
 itself keeps the stock content (the loop is harmless because the helpers do
 nothing).
 
-## 2. Do not start X at boot
+### 1.2.2 Do not start X at boot
 
 `/etc/upstart/x.conf` normally starts on `x_should_start` (driven by the Amazon
 home). Change the trigger so X only runs when explicitly requested:
@@ -35,9 +49,10 @@ home). Change the trigger so X only runs when explicitly requested:
 ```
 
 Backup: `/etc/upstart/x.conf.bak-ondemand`. Start X on demand with
-`/sbin/start x`; stop it with `/sbin/stop x`. See `docs/04-on-demand-x-and-kinamp.md`.
+`/sbin/start x`; stop it with `/sbin/stop x`. See `docs/04-on-demand-x-and-kinamp.md`
+section 4.2.
 
-## 3. Disable jobman recovery and restore the setup chain
+### 1.2.3 Disable jobman recovery and restore the setup chain
 
 `jobman` was a third-party jailbreak helper that sat in the boot path, monitored
 input for ~10 s looking for recovery and printed `[Jobman] Recovery job running...`
@@ -64,7 +79,9 @@ With that, the boot chain is `system_setup` → `system_setup_after_shpm` → `l
 and jobman is out of the path. If you ever need jobman back, rename the file
 back and drop the `start on` line.
 
-## 4. Early KOReader hook + RAM saver + SSH
+## 1.3 Early KOReader hook, RAM saver and SSH
+
+### 1.3.1 Boot hook: early KOReader hook + RAM saver + SSH
 
 `/etc/upstart/koreader.conf` (full file in `device/etc/upstart/koreader.conf`):
 
@@ -102,7 +119,7 @@ Key points:
   — before the Amazon home/X.
 - First line resets `/dev/zram0` and enables **512 MiB compressed RAM swap**
   (`disksize=536870912`) before KOReader/Chromium start. There is no disk swap;
-  see `docs/11-memory-and-swap.md` for verification, resizing, and tradeoffs.
+  see `docs/11-memory-and-swap.md` section 11.3 for configuration, resizing, and tradeoffs.
 - Next block mounts `/mnt/us/browser112.img` (1 GiB ext4 loop image) at
   `/var/local/browser112`, so the ~800 MB browser chroot lives on the 25 GB user
   partition and `/var/local` stays mostly free for rootfs-required files.
@@ -125,7 +142,7 @@ Key points:
 - `/mnt/us/koreader/koreader.sh` runs in the foreground (the task blocks until
   KOReader exits).
 
-### KOReader fastboot patch
+### 1.3.2 KOReader fastboot patch
 
 In `/mnt/us/koreader/koreader.sh` the `disableEnablePillow` LIPC call is skipped
 because pillow is already stopped by the hook and the LIPC call could block for
@@ -138,7 +155,7 @@ because pillow is already stopped by the hook and the LIPC call could block for
 
 Backup: `/mnt/us/koreader/koreader.sh.bak-fastboot`.
 
-## 5. SSH cleanup + motd
+### 1.3.3 SSH cleanup + motd
 
 - The old SSH upstart jobs are left disabled to avoid fights over ports:
   `/etc/upstart/koreader-ssh.conf.disabled` and
@@ -159,7 +176,7 @@ cp /var/local/system/motd /var/local/koreader-ux-backup/motd.bak
 
 (`/etc/motd` stays a symlink; don't replace it.)
 
-## 6. Optional `/etc/profile` terminal tweak
+### 1.3.4 Optional `/etc/profile` terminal tweak
 
 `/etc/profile` has a terminal default appended (useful if kTerm/serial shell is
 ever used):
@@ -172,7 +189,7 @@ export TERMINFO=/var/local/alpine/usr/share/terminfo:/usr/share/terminfo:/lib/te
 (PATH also has repeated `/mnt/us/kpm/packages/bin` entries from prior setup;
 harmless. See `device/etc/profile`.)
 
-## Result
+## 1.4 Reference: verification results and gotchas
 
 Measured on this unit after reboot:
 
@@ -181,10 +198,11 @@ Measured on this unit after reboot:
 - `MemAvailable` ≈ **223 MB** in the original idle snapshot (later measurements
   with KOReader idle show ~350–370 MB; depends on caches/apps).
 - Swap: `/dev/zram0` active, 512 MiB (`/proc/swaps` shows `524284` kB), `lzo`,
-  `vm.swappiness=60`, 0 kB used at idle; see `docs/11-memory-and-swap.md`.
+  `vm.swappiness=60`, 0 kB used at idle; see `docs/11-memory-and-swap.md`
+section 11.1.
 - `ssh -p 22 root@<ip>` works early; output is clean (no motd banner).
 
-## Gotchas
+### 1.4.1 Gotchas
 
 - Avoid `ps -o` (BusyBox ps doesn't support it); inspect `/proc/*/comm` or
   `/proc/*/stat` and `initctl list`.

@@ -1,11 +1,61 @@
 # 00 — AI / contributor handoff (start here)
 
+**In plain English:** Start here for the canonical snapshot of the modded Kindle: what is implemented, how the system is laid out, what to avoid breaking, and where each topic is documented. It keeps exact offsets/commands in clearly marked reference sections.
+
+**Risk:** low — orientation and reference only; follow linked topic/recovery docs before changing the device.
+
+## In this document
+- **0.1** The short version — plain-language state of the device
+- **0.2** For AI agents / maintainers — read order, invariants and quick links
+- **0.3** Device facts (reference) — model, storage, chroot layout
+- **0.4** Implemented and verified (reference) — what is on the device and where it is documented
+- **0.5** Binary patches at a glance (reference) — stock/patched hashes and offsets
+- **0.6** Hard-won gotchas (reference) — read before changing anything
+- **0.7** Quick verification from SSH (reference) — one-shot status check
+- **0.8** Documentation map (reference) — reading path and file index
+
+## 0.1 The short version
+
 This repo is meant to be handed to a person or an AI as a **stepping-off point**:
 it records every non-obvious device change, exact offset, verified behavior and
 dead end on a jailbroken Kindle PW5 so nobody has to rediscover them. It does
 not contain Amazon firmware, the jailbreak, credentials or books.
 
-## Device facts
+- **Boot / access:** boots straight into KOReader in ~20–21 s with no Amazon
+  home or X server; root SSH is available early on TCP 22.
+- **KOReader UX:** History is Home, Quick settings opens from the top-right
+  corner, frontlight uses sysfs, and Exit → Power off/Reboot works.
+- **On-demand X / KinAMP:** KinAMP and Chromium run on X only while open,
+  then stop X and return to KOReader.
+- **Bluetooth audio:** mixer output and Bluetooth PCM are true 2-channel stereo;
+  the KinAMP Bluetooth button opens a GTK device picker.
+- **Navidrome:** KOReader/KinAMP can browse and stream a Navidrome library over
+  Wi-Fi into KinAMP-minimal.
+- **Sleep:** Exit → Sleep, auto-suspend and power-button wake work with the
+  Amazon framework stopped; Wi-Fi and Bluetooth daemons stay alive.
+- **Browser / e-ink:** Chromium 112 runs on the native Y8 display with
+  `eink_tune` cleanup; optimized waveform profiles for browser and KOReader are
+  generated and reload-tested, with production still on the stock waveform until
+  lifecycle wiring is completed.
+- **Safety / recovery:** rootfs edits need `mntroot rw` + backups + `sync`; all
+  patches, backups and restore commands are documented.
+
+## 0.2 For AI agents / maintainers
+
+- **Read order:** this file → the relevant topic doc → that doc's reference
+  section. Consult `docs/07-verification.md` before/after changes and
+  `docs/14-recovery-and-rollback.md` before editing anything.
+- **Invariants:** the device is intentionally framework-less; Bluetooth daemons
+  (`btmanagerd`, `acsbtfd`, `wmt_service`, `audiomgrd`) must stay alive; back up
+  before rootfs edits, run `mntroot rw`, `sync` before reboot; verify MD5s
+  before/after patching; never commit secrets or firmware binaries.
+- **Quick checks:** live commands and expected values are in section 0.7
+  ("Quick verification from SSH"); the full checklist is
+  `docs/07-verification.md`.
+- **If you only read one thing:** read section 0.6 ("Hard-won gotchas") before
+  changing anything.
+
+## 0.3 Device facts (reference)
 
 | Fact | Value |
 |---|---|
@@ -25,7 +75,7 @@ KOReader, on-demand X only for KinAMP/Chromium, Bluetooth daemons stay alive.
 Several patches exist specifically because the Amazon framework and its LIPC
 sources are stopped — do not remove them without understanding those effects.
 
-## Implemented and verified (as of 2026-12-27)
+## 0.4 Implemented and verified (reference, as of 2026-12-27)
 
 | Area | What is on the device | Where documented |
 |---|---|---|
@@ -39,7 +89,7 @@ sources are stopped — do not remove them without understanding those effects.
 | Navidrome | Streaming browser in `kinamp.koplugin` + `navidrome/`; config `/mnt/us/KinAMP/.navidrome.conf` is **not** in repo | `docs/09-navidrome.md` |
 | Chromium 112 browser | Ubuntu 18.04 armhf chroot at `/var/local/browser112`; source-built Chromium 112 with Y8 patch; launcher `/mnt/us/browser112/`; KOReader plugin Tools → Web browser; 8-bit Y8 Xorg with Skia `kGray_8`; bottom matchbox keyboard; return to KOReader; `eink_tune.so` LD_PRELOAD via x.conf clears hwtcon `update_flags`, uses A2 for large partial updates, runs periodic partial AUTO cleanup every 24 fast frames and idle/union full-panel GC16 `umode=1` cleanup; `chrome112.sh` suppresses restore-pages bubble; scoped waveform profiles (browser 7-frame zone-7 A2; KOReader 8-frame zone-7 A2 + zero-hold trims; stock fallback) generated under `/mnt/us/browser112/`, production still stock until browser/boot lifecycle wiring | `browser112/README.md`, `browser112/chromium-112-kindle-y8.patch`, `browser112/eink_tune.c`, `browser112/make_waveform_profiles.py`, `docs/12-browser-performance.md`, `docs/13-eink-panel-and-waveform.md` |
 
-## Binary patches at a glance
+## 0.5 Binary patches at a glance (reference)
 
 All stock/patched MD5s are checked by `tools/patch_binaries.py`:
 
@@ -56,7 +106,7 @@ Stock backups on device: `/mnt/us/backups/powerd.orig`,
 Bluetooth stock backups are under `/var/local/koreader-ux-backup/`
 (`audiomgrd.orig`, `libbluetooth.so.orig`).
 
-## Hard-won gotchas (read before changing anything)
+## 0.6 Hard-won gotchas (reference — read before changing anything)
 
 1. **`powerd`'s `pbisplash` check is why Exit → Sleep used to no-op.** It
    queries `com.lab126.kaf frameworkStarted` and `com.lab126.blanket load`.
@@ -103,8 +153,13 @@ Bluetooth stock backups are under `/var/local/koreader-ux-backup/`
     `koreader.conf` must open the same TCP port it passes to `dropbear -p`
     (currently `22`). Older revisions used `3344`; the archived legacy boot
     trace and investigation log still mention that historical port.
+12. **Browser video ghosting vs panel cleanup:** active A2 video has inherent
+    moving-edge ghosting; idle/union full-panel GC16 `umode=1` clears paused
+    frames/tab-bar residue, but periodic full-panel GC16 during active video is
+    rejected. See `docs/12-browser-performance.md` and
+    `docs/13-eink-panel-and-waveform.md`.
 
-## Quick verification from SSH
+## 0.7 Quick verification from SSH (reference)
 
 ```sh
 IP=<kindle-ip>   # replace with your Kindle's DHCP address
@@ -125,24 +180,25 @@ Expected: `reader.lua` running; `bpp=8`; `powerd_test` state `Active` (or
 matching the table above; settings `auto_suspend_timeout_seconds = 600`,
 `autoshutdown_timeout_seconds = 259200`; all four Bluetooth daemons present.
 
-## Documentation map
+## 0.8 Documentation map (reference)
 
 **Reading path:** System (`docs/01-fast-boot-and-ssh.md`,
 `docs/10-sleep-and-powerd.md`, `docs/11-memory-and-swap.md`) → UI
 (`docs/02-koreader-ux.md`, `docs/03-frontlight-poweroff.md`) → KinAMP/audio
 (`docs/04-on-demand-x-and-kinamp.md`, `docs/05-bluetooth-picker.md`,
 `docs/06-bluetooth-stereo.md`, `docs/09-navidrome.md`) → browser/e-ink
-(`docs/12-browser-performance.md`, `docs/13-eink-panel-and-waveform.md`) ->
+(`docs/12-browser-performance.md`, `docs/13-eink-panel-and-waveform.md`) →
 verification/recovery/history (`docs/07-verification.md`,
-`docs/14-recovery-and-rollback.md`, `docs/08-investigation-log.md`).
+`docs/14-recovery-and-rollback.md`, `docs/08-investigation-log.md`). Jargon
+definitions are in `docs/glossary.md`.
 
 - `docs/00-ai-handoff.md` — this file
 - `docs/01-fast-boot-and-ssh.md` — boot chain, early hook, zram hook, SSH/motd
 - `docs/02-koreader-ux.md` — Home/History, Quick settings, settings/gestures
 - `docs/03-frontlight-poweroff.md` — sysfs frontlight, Exit poweroff/reboot
 - `docs/04-on-demand-x-and-kinamp.md` — manual X, kinamp.sh wrapper, KinAMP patch
-- `docs/05-bluetooth-picker.md` — GTK picker details
-- `docs/06-bluetooth-stereo.md` — stereo root cause, offsets, test tones
+- `docs/05-bluetooth-picker.md` — GTK picker details + device switching
+- `docs/06-bluetooth-stereo.md` — stereo root cause, offsets, test tones, headset behavior
 - `docs/07-verification.md` — device verification checklist
 - `docs/08-investigation-log.md` — historical dead ends and lessons
 - `docs/09-navidrome.md` — Navidrome streaming in KinAMP
@@ -151,8 +207,9 @@ verification/recovery/history (`docs/07-verification.md`,
 - `docs/12-browser-performance.md` — Chromium browser/video performance, cleanup policy and integration next steps
 - `docs/13-eink-panel-and-waveform.md` — panel timing, hwtcon probes, waveform format/stress/profiles
 - `docs/14-recovery-and-rollback.md` — files changed, backups, restore/rollback commands
+- `docs/glossary.md` — one-line jargon definitions
 - `docs/legacy_boot_timeline_sample.txt` — one old boot trace kept for reference
-- `README.md` — summary table, repo map, patch recipes
+- `README.md` — project overview, repo map, patch recipes
 - `LICENSE` — GNU GPL v3.0-or-later for this repo's original content
 - `ATTRIBUTION.md` + `LICENSES/` — KinAMP (GPL-3.0), KOReader (AGPL-3.0),
   Chromium (BSD-3-Clause), Amazon firmware exclusion and runtime components

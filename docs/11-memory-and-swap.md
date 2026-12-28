@@ -1,11 +1,23 @@
 # 11 — Memory, zram swap and Chromium headroom
 
+**In plain English:** The device has 512 MB RAM, so an early boot hook creates a 512 MiB compressed RAM swap device to give Chromium and X more headroom. A disk-swap fallback works on this kernel but is optional and off by default.
+
+**Risk:** low — configuration-only swap changes; resize only while the browser is closed and memory is free.
+
+## In this document
+- **11.1** What this does and current configuration — swap settings
+- **11.2** Disk swap — supported locations and optional recipe
+- **11.3** Configuring and resizing zram — boot hook, checks, resize
+- **11.4** Reference — Chromium memory flags
+
+## 11.1 What this does and current configuration
+
 The Kindle PW5 has 512 MB of physical RAM (`MemTotal` ≈ 485,604 kB usable) and
 no disk swap. Chromium + Xorg + matchbox-keyboard need more headroom than the
 stock configuration leaves, so this mod creates a **512 MiB compressed RAM swap
 device (`/dev/zram0`)** in the early boot hook.
 
-## Current configuration (verified on the device)
+### 11.1.1 Current configuration (verified on the device)
 
 | Item | Value |
 |---|---|
@@ -16,7 +28,7 @@ device (`/dev/zram0`)** in the early boot hook.
 | `vm.swappiness` | `60` (kernel default; not changed by this mod) |
 | Disk swap | none by default (optional VFAT file on `/mnt/base-us` works on this kernel — see below) |
 
-## Disk swap: `/mnt/us` vs `/mnt/base-us` (verified)
+## 11.2 Disk swap: `/mnt/us` vs `/mnt/base-us` (verified)
 
 `/proc/mounts` on the device shows the layers directly:
 
@@ -59,7 +71,7 @@ Why it is **not enabled by default**:
   eMMC for a dedicated swap partition would destroy/resize the user partition
   and is not recommended.
 
-### Optional `/mnt/base-us` swap file recipe
+### 11.2.1 Optional `/mnt/base-us` swap file recipe
 
 Only if zram (512 MiB, or raised to 1 GiB) still isn't enough; do it at idle:
 
@@ -98,7 +110,9 @@ metadata page). Making `disksize` larger does not immediately use RAM, but as
 anonymous pages get compressed into zram they compete with the live working
 set and can increase latency/CPU load if the device is thrashing.
 
-## Where it is configured
+## 11.3 Configuring and resizing zram
+
+### 11.3.1 Where it is configured
 
 `/etc/upstart/koreader.conf` (mirrored in `device/etc/upstart/koreader.conf`)
 runs as an upstart `task` very early in boot, before the Amazon framework and
@@ -127,7 +141,7 @@ Line-by-line:
 The block is idempotent at boot and runs before the framework/bloat is stopped
 and before `reader.lua` starts, so swap is ready when Chromium launches.
 
-## Inspecting / verifying
+### 11.3.2 Inspecting / verifying
 
 ```sh
 cat /proc/swaps
@@ -153,7 +167,7 @@ total, ... (7 numbers). If swap is used, `compr_data_size` is the RAM consumed
 by compressed pages; first and second numbers let you see the compression
 ratio.
 
-## Resizing zram (e.g. 1 GiB for bigger browser sessions)
+### 11.3.3 Resizing zram (e.g. 1 GiB for bigger browser sessions)
 
 Edit the single `disksize` line in `/etc/upstart/koreader.conf`, keeping the
 surrounding reset/mkswap/swapon sequence:
@@ -192,7 +206,7 @@ Warnings:
   `/etc/upstart/koreader.conf`, `sync`, reboot, and confirm `/proc/swaps` is
   empty (or contains only whatever stock firmware configured).
 
-## Chromium-specific memory settings
+## 11.4 Reference: Chromium memory settings
 
 `browser112/chrome112.sh` reduces memory pressure independently of zram:
 

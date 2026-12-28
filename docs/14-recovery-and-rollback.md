@@ -1,6 +1,21 @@
 # 14 — Files changed, backups and recovery / rollback
 
-## Files changed on the device (quick list)
+**In plain English:** Lists every file changed on the device, where the backups live, and the exact commands to undo each modification. Use it before editing or when recovering a change.
+
+**Risk:** medium — rollback commands overwrite system files; verify backups and run `mntroot rw` carefully.
+
+## In this document
+- **14.1** How to use this doc — what lives here vs the verification checklist
+- **14.2** Files changed on the device — quick inventory
+- **14.3** Backups on device — where stock copies live
+- **14.4** Recovery / rollback — restore procedures
+- **14.5** Notes — browser/waveform pointers and general rules
+
+## 14.1 How to use this doc
+
+Use this document before editing the device or when undoing a change: section 14.2 lists every file changed, section 14.3 lists where stock backups live, and section 14.4 gives the exact restore commands. For read-only health checks see `docs/07-verification.md`.
+
+## 14.2 Files changed on the device (quick list)
 
 Rootfs (`mntroot rw` needed):
 
@@ -34,7 +49,7 @@ User store (`/mnt/us`, always writable):
 - `/mnt/us/documents/KOReader.sh.sdr`, `kTerm.sdr` moved to backup (history
   cleanup); `history.lua` trimmed
 
-## Backups on device
+## 14.3 Backups on device
 
 | File | Backup |
 |---|---|
@@ -62,11 +77,11 @@ The final libbluetooth build is installed at `/usr/lib/libbluetooth.so` (md5
 `54bc2242507b184920c31b714af77e74`); regenerate from stock with
 `tools/patch_binaries.py` if needed.
 
-## Recovery / rollback
+## 14.4 Recovery / rollback
 
 Always `mntroot rw` before restoring rootfs files; `sync` afterwards.
 
-### Restore stock binaries (Bluetooth audio)
+### 14.4.1 Restore stock binaries (Bluetooth audio)
 
 ```sh
 mntroot rw
@@ -82,7 +97,7 @@ sleep 2
 dumps, or use the current `/usr/bin/audiomgrd` and `/usr/lib/libbluetooth.so`
 builds before restoring stock.)
 
-### Restore stock `powerd` (sleep / power button)
+### 14.4.2 Restore stock `powerd` (sleep / power button)
 
 ```sh
 mntroot rw
@@ -95,7 +110,7 @@ reboot
 only restore this if you want to undo the sleep fix — see
 `docs/10-sleep-and-powerd.md`.)
 
-### Restore KinAMP
+### 14.4.3 Restore KinAMP
 
 ```sh
 cp /mnt/us/KinAMP/KinAMP.bak-bt /mnt/us/KinAMP/KinAMP
@@ -104,7 +119,7 @@ cp /mnt/us/KinAMP/KinAMP.bak-bt /mnt/us/KinAMP/KinAMP
 (Then the Bluetooth button will call pillow again and can hang when pillow is
 stopped; remove or keep `bt_menu.*` as desired.)
 
-### Restore KOReader patches/settings
+### 14.4.4 Restore KOReader patches/settings
 
 ```sh
 cp -a /var/local/koreader-ux-backup/patches/. /mnt/us/koreader/patches/   # or remove 2-kindle-*.lua
@@ -116,7 +131,7 @@ cp /var/local/koreader-ux-backup/gestures.lua /mnt/us/koreader/settings/gestures
 (Check backup directory contents first; some backups may be pre-edit vs
 post-edit iterations.)
 
-### Restore boot hook / X behavior / motd / jobman
+### 14.4.5 Restore boot hook / X behavior / motd / jobman
 
 ```sh
 mntroot rw
@@ -137,18 +152,18 @@ cp /etc/upstart/system_setup_after_shpm.conf.bak-nojobman /etc/upstart/system_se
 sync
 ```
 
-### Restore `kinamp.sh`
+### 14.4.6 Restore `kinamp.sh`
 
 ```sh
 cp /mnt/us/documents/kinamp.sh.bak /mnt/us/documents/kinamp.sh
 ```
 
-### If Wi-Fi/SSH is flaky
+### 14.4.7 If Wi-Fi/SSH is flaky
 
 Around X/KinAMP sessions Wi-Fi can drop for 20–60 s. Retry port 22 with
 `nc -w1 -G1 <kindle-ip> 22`; `ping` often loses packets even when SSH works.
 
-## Notes
+## 14.5 Notes
 
 - Browser config files are in the repo under `device/etc/upstart/x.conf` and
   `browser112/`; production x.conf/eink_tune.so/chrome112.sh can be restored from

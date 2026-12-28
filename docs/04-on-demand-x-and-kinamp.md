@@ -1,9 +1,25 @@
 # 04 — On-demand X and launching KinAMP from KOReader
 
-## X only when asked
+**In plain English:** X starts only when KinAMP or the browser is opened from KOReader, and closing the app stops X and returns to KOReader. KinAMP's Bluetooth button is redirected from the stopped Amazon pairing UI to a small GTK picker.
+
+**Risk:** medium — includes a binary patch to KinAMP plus a wrapper around its launcher; keep the stock binary backup.
+
+## In this document
+- **4.1** What this does — overview
+- **4.2** On-demand X and the `kinamp.sh` wrapper — how launch/exit works
+- **4.3** KinAMP Bluetooth button patch — why and what changes
+- **4.4** Reference — window-title requirement and patch bytes
+
+## 4.1 What this does
+
+X starts only when KinAMP (or another X app) is opened from KOReader, and closing it stops X and returns to KOReader. The same doc also covers the KinAMP binary patch that redirects its Bluetooth button to the GTK picker.
+
+## 4.2 On-demand X and the `kinamp.sh` wrapper
+
+### 4.2.1 X only when asked
 
 `/etc/upstart/x.conf` starts on the custom event `manual_x` instead of
-`x_should_start` (see `docs/01-fast-boot-and-ssh.md`):
+`x_should_start` (see `docs/01-fast-boot-and-ssh.md` section 1.2.2):
 
 ```sh
 /sbin/start x     # start lxinit/blanket/Xorg/awesome on DISPLAY=:0
@@ -14,7 +30,7 @@ At normal boot nothing starts X, so KOReader has the framebuffer and the system
 keeps more RAM. The Amazon `lab126_gui` home is also stopped by the
 `koreader.conf` RAM-saver loop, so X is only used for X apps (KinAMP, etc.).
 
-## KOReader-aware `kinamp.sh` wrapper
+### 4.2.2 KOReader-aware `kinamp.sh` wrapper
 
 The normal Kindle booklet `/mnt/us/documents/kinamp.sh` was wrapped so opening
 it from KOReader stops KOReader, starts X on demand, runs KinAMP, and when
@@ -70,7 +86,7 @@ installed GStreamer), sets `LD_LIBRARY_PATH`, does
 `lipc-set-prop -s com.lab126.btfd BTenable 0:1`, and runs the GTK `KinAMP`.
 Exit code 10/11 can hand off playback to `KinAMP-minimal --music/--radio`.
 
-## KinAMP Bluetooth button freeze + binary patch
+## 4.3 KinAMP Bluetooth button binary patch
 
 Problem: the stock KinAMP Bluetooth button invokes the Kindle `pillow` pairing
 wizard over LIPC. With `pillow` stopped (RAM saver), the call hangs and freezes
@@ -79,6 +95,10 @@ KinAMP/the device.
 Fix: replace the button handler in the KinAMP binary with a tiny Thumb routine
 that calls `system()` (PLT entry at `0x16dc4`) to run
 `sh /mnt/us/KinAMP/bt_menu.sh >/dev/null 2>&1 &` and returns.
+
+## 4.4 Reference: patch bytes and window-title requirement
+
+### 4.4.1 Patch bytes and reproduction
 
 - Binary: `/mnt/us/KinAMP/KinAMP` (911024 bytes)
 - Stock md5: `9b5a05bf72a038882a7dfb7cf9fb07bd` (backup
@@ -123,7 +143,8 @@ string with NUL padding.)
 Reproduce offline with `tools/patch_binaries.py --kinamp <stock-KinAMP>` and
 copy the result to `/mnt/us/KinAMP/KinAMP`. Keep `KinAMP.bak-bt` on the device.
 
-## Window title requirement (Kindle awesome WM)
+### 4.4.2 Window title requirement
+
 
 KinAMP's GTK window is titled with a lab126 layer name:
 
@@ -134,4 +155,5 @@ L:A_N:application_PC:T_ID:com.kbarni.kinamp
 Kindle's `awesome` only manages/raises windows whose title matches the `L:`
 layer convention. Without the `L:` prefix a window is hidden and blanket's
 white background covers the app. This is also why the Bluetooth picker window
-must use `L:D_N:dialog_ID:com.kbarni.kinamp.bt` (see `docs/05-bluetooth-picker.md`).
+must use `L:D_N:dialog_ID:com.kbarni.kinamp.bt` (see `docs/05-bluetooth-picker.md`
+section 5.2.2.2).

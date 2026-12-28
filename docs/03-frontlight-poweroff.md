@@ -1,6 +1,20 @@
 # 03 — Frontlight (sysfs) and Exit → Power off / Reboot
 
-## Frontlight: `2-kindle-frontlight-sysfs.lua`
+**In plain English:** With the Amazon framework stopped, the frontlight is driven directly through sysfs and KOReader's Exit menu gets working Power off (with a blank screen) and Reboot actions.
+
+**Risk:** low — only KOReader patch files and saved frontlight state; no system binaries.
+
+## In this document
+- **3.1** What this does — quick summary
+- **3.2** Frontlight via sysfs — how brightness/warmth are read and written
+- **3.3** Exit → Power off / Reboot — screen blank and reboot handling
+- **3.4** Reference — persistence, testing and backup notes
+
+## 3.1 What this does
+
+With the Amazon framework stopped, the frontlight is driven directly through sysfs so brightness and warmth stay accurate, and KOReader gets working Power off (with a blank screen) and Reboot actions. Exact override behavior is in section 3.2; the poweroff/reboot patch is in section 3.3; persistence and backup notes are in section 3.4.
+
+## 3.2 Frontlight: `2-kindle-frontlight-sysfs.lua`
 
 Problem: with the Amazon framework stopped, `powerd`'s `flIntensity` /
 `currentAmberLevel` LIPC properties no longer reliably reach the PW5 `fp9966`
@@ -29,23 +43,7 @@ What it overrides in `device/mnt/us/koreader/patches/2-kindle-frontlight-sysfs.l
 - `frontlightWarmthHW()` / `setWarmthHW(warmth)` — same for
   `fp9966-bl0/brightness` and `currentAmberLevel`.
 
-Persistence:
-
-- File `/mnt/us/frontlight.conf` contains `"<warmth> <brightness>\n"` in sysfs
-  raw units (e.g. current `0 1876` = warmth 0, brightness 1876).
-- It is written only when a slider change alters the values; the patch does
-  **not** restore or force any value at KOReader startup. Whatever is in sysfs
-  stays there until changed.
-- Guard `is_our_device(self)` checks `self.fl_intensity_file ==
-  "/sys/class/backlight/fp9966-bl1/brightness"`, so other Kindle models keep
-  stock behavior.
-
-Test: open Quick settings (top-right corner tap) or the frontlight dialog, drag
-brightness/warmth, verify `/sys/class/backlight/fp9966-bl{1,0}/brightness` and
-`/mnt/us/frontlight.conf` change; reboot and confirm the light value was not
-reset by KOReader.
-
-## Exit → Power off / Reboot: `2-kindle-exit-reboot.lua`
+## 3.3 Exit → Power off / Reboot: `2-kindle-exit-reboot.lua`
 
 On Kindle, KOReader normally disables poweroff/reboot (`Device.canPowerOff()` /
 `Device.canReboot()` false and the UIManager handlers are no-ops). The patch:
@@ -73,3 +71,21 @@ Backup of the pre-poweroff version of this patch:
 
 Note: verify the screen-blank behavior on your unit; FBInk path/fallback and
 `/sbin/poweroff` path are PW5 firmware specific.
+
+## 3.4 Reference: persistence, testing and backup
+
+Persistence:
+
+- File `/mnt/us/frontlight.conf` contains `"<warmth> <brightness>\n"` in sysfs
+  raw units (e.g. current `0 1876` = warmth 0, brightness 1876).
+- It is written only when a slider change alters the values; the patch does
+  **not** restore or force any value at KOReader startup. Whatever is in sysfs
+  stays there until changed.
+- Guard `is_our_device(self)` checks `self.fl_intensity_file ==
+  "/sys/class/backlight/fp9966-bl1/brightness"`, so other Kindle models keep
+  stock behavior.
+
+Test: open Quick settings (top-right corner tap) or the frontlight dialog, drag
+brightness/warmth, verify `/sys/class/backlight/fp9966-bl{1,0}/brightness` and
+`/mnt/us/frontlight.conf` change; reboot and confirm the light value was not
+reset by KOReader.

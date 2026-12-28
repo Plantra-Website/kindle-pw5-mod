@@ -1,6 +1,18 @@
 # 10 — Sleep / auto-suspend and the `powerd` splash check
 
-## Symptom
+**In plain English:** With the Amazon framework disabled, the power button was ignored because the power daemon thought the boot splash was still showing. A one-instruction binary patch tells it the splash is cleared, restoring manual sleep, auto-suspend and wake.
+
+**Risk:** medium — patches the system power daemon; keep the stock backup and test suspend/resume.
+
+## In this document
+- **10.1** Summary and symptom — what failed
+- **10.2** Root cause and patch — why powerd ignored the button and the fix
+- **10.3** Verified suspend and auto-suspend — suspend/resume flow and wake alarms
+- **10.4** Reference — recovery
+
+## 10.1 Summary and symptom
+
+### 10.1.1 Symptom
 
 With the Amazon framework stopped, KOReader's **Exit → Sleep** did nothing, and
 sending the power-button LIPC property manually was ignored. `/var/log/messages`
@@ -13,7 +25,7 @@ powerd[...]: I def:pbisplash::Splash screen is on.  Ignoring power button
 
 `powerd_test -s` stayed in `Active`; `goingToScreenSaver` was never emitted.
 
-## Root cause
+## 10.2 Root cause and patch
 
 `powerd`'s splash/framework-ready helper at file/VA offset **`0x14888`** only
 returns "splash cleared" when both of these LIPC properties are reachable:
@@ -30,7 +42,7 @@ forever — so it ignores `powerButton` (and KOReader's `toggleSuspend()`, which
 uses that same property). The `bootSplashCleanup` event does **not** clear this
 state.
 
-## Fix: patch `/usr/bin/powerd`
+### 10.2.1 Fix: patch `/usr/bin/powerd`
 
 Replace the helper at `0x14888` with `return 1` ("splash cleared"):
 
@@ -65,7 +77,7 @@ reboot
 Reboot after installing the patched `powerd`; a full cold boot is the cleanest
 way to reload it (powerd is managed by upstart).
 
-## Verified suspend/resume flow
+## 10.3 Verified suspend/resume and auto-suspend
 
 Triggered with `lipc-set-prop -i com.lab126.powerd powerButton 1` (the same
 thing KOReader's `KindlePowerD:toggleSuspend()` does for both Exit → Sleep and
@@ -85,7 +97,7 @@ auto-suspend), with an idle KOReader running:
    back (SSH reachable again), and `btmanagerd`, `acsbtfd`, `wmt_service`,
    `audiomgrd` are all still alive. `powerd_test -s` returns to `Active`.
 
-## Auto-suspend and wake alarms
+### 10.3.1 Auto-suspend and wake alarms
 
 - `settings.reader.lua` keeps `auto_suspend_timeout_seconds = 600` (10 min).
   KOReader's AutoSuspend plugin resets `powerd`'s t1 timeout every 4 min via
@@ -101,7 +113,7 @@ auto-suspend), with an idle KOReader running:
   WakeupMgr or the `rtcWakeup` LIPC property for a scheduled wake.
 - `Exit → Sleep` and auto-suspend both work; power button wakes the device.
 
-## Recovery
+## 10.4 Reference: recovery
 
 Restore the stock `powerd` (this removes the fix, so the power button will be
 ignored again with the framework stopped) and reboot:

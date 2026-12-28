@@ -1,10 +1,22 @@
 # Chromium 112 browser for Kindle PW5 (8-bit Y8 Xorg)
 
+**In plain English:** A source-built Chromium 112 browser for the Kindle's 8-bit grayscale display, launched from KOReader with an on-screen keyboard and e-ink refresh tuning. It also documents the browser cleanup policy, restore-bubble fix and staged waveform profiles.
+
+**Risk:** medium — changes browser launch flags, the X-session refresh shim and staged waveform files; production keeps the stock waveform until profile switching is wired.
+
+## In this document
+- **B.1** What this does — why Chromium needs a Y8 build
+- **B.2** Files and refresh shim — launchers, patches, `eink_tune` behavior/config
+- **B.3** Device paths — chroot, launchers, profile files and backups
+- **B.4** Reference — Chromium 112 source-build notes
+
+## B.1 What this does
+
 Stock Kindle PW5 Xorg runs an 8-bit `StaticGray` / `Y8` visual. Chromium 112
 otherwise picks a TrueColor visual and fails or renders incorrectly, so it needs
 to render Skia in `kGray_8`.
 
-## Files
+## B.2 Files and refresh shim
 
 - `chromium-112-kindle-y8.patch` — source patch for Chromium `112.0.5615.49`
   (`ui/base/x/x11_util.cc`: return `kGray_8_SkColorType` for 8-bit StaticGray and
@@ -91,7 +103,7 @@ to render Skia in `kGray_8`.
   `docs/12-browser-performance.md` for browser/cleanup behavior and
   `docs/13-eink-panel-and-waveform.md` for panel timing and waveform work.
 
-## Device paths
+## B.3 Device paths
 
 - `/var/local/browser112` — Ubuntu 18.04 armhf chroot with Chromium 112
   (`/var/local/browser112/usr/lib/chromium-browser/chromium-browser`).
@@ -107,7 +119,7 @@ to render Skia in `kGray_8`.
   payload backup. The live chroot now uses the source-built Chromium 112
   (`112.0.5615.49`) with the Y8 patch from `chromium-112-kindle-y8.patch`.
 
-## Chromium 112 source-build notes (built, installed and verified on the Kindle)
+## B.4 Reference: Chromium 112 source-build notes
 
 The clean armv7 source build (`112.0.5615.49`) completed and is installed in the
 browser chroot; the old Ubuntu 18.04 Chromium payload is kept only as a backup

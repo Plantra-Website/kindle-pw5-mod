@@ -1,5 +1,17 @@
 # 02 — KOReader UX: Kindle-like Home, Quick settings, settings/gestures
 
+**In plain English:** KOReader is themed to feel more like the stock Kindle: History doubles as Home, a top-right tap opens a Quick settings shade, and the frontlight, poweroff and reboot fixes live in small user patches.
+
+**Risk:** low — changes KOReader patch and settings files only; no system binaries.
+
+## In this document
+- **2.1** What changed in KOReader — overview
+- **2.2** How the patches work — Home, Quick settings, frontlight, poweroff/reboot
+- **2.3** Settings and gestures — reader settings and top-right Quick settings tap
+- **2.4** Reference — history cleanup, menu-order notes and plugin note
+
+## 2.1 What changed in KOReader
+
 KOReader version: `v2026.07.1` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09`
 on 2026-12-26 per `/mnt/us/koreader/version.log`; the `2-kindle-*` patches were
 kept), installed at `/mnt/us/koreader`. User patches live in
@@ -7,11 +19,12 @@ kept), installed at `/mnt/us/koreader`. User patches live in
 Remove or rename a `.lua` file there to disable it.
 
 The frontlight, poweroff and sleep patches are described in
-`docs/03-frontlight-poweroff.md` and `docs/10-sleep-and-powerd.md`.
+`docs/03-frontlight-poweroff.md` sections 3.2–3.3 and
+`docs/10-sleep-and-powerd.md` section 10.2.
 
-## Patches
+## 2.2 How the patches work
 
-### `2-kindle-home.lua` — History as Home
+### 2.2.1 `2-kindle-home.lua` — History as Home
 
 When `settings.reader.lua` has `start_with = "history"`:
 
@@ -33,7 +46,7 @@ When `settings.reader.lua` has `start_with = "history"`:
   cached cover (which happened to be the KinAMP mark from inside the KOReader
   backup archive).
 
-### `2-kindle-quick-settings.lua` — Kindle-style Quick settings shade
+### 2.2.2 `2-kindle-quick-settings.lua` — Kindle-style Quick settings shade
 
 Replaces the stock frontlight dialog by overriding:
 
@@ -55,15 +68,17 @@ Panel contents (based on KOReader's `frontlightwidget.lua` v2024.11):
   `Device.showLightDialog`, the menu item, gesture action
   (`show_frontlight_dialog`) and dispatcher all open this panel.
 
-### `2-kindle-frontlight-sysfs.lua`
+### 2.2.3 `2-kindle-frontlight-sysfs.lua`
 
-See `docs/03-frontlight-poweroff.md`.
+See `docs/03-frontlight-poweroff.md` section 3.2.
 
-### `2-kindle-exit-reboot.lua`
+### 2.2.4 `2-kindle-exit-reboot.lua`
 
-See `docs/03-frontlight-poweroff.md`.
+See `docs/03-frontlight-poweroff.md` section 3.3.
 
-## `settings.reader.lua`
+## 2.3 Settings and gestures
+
+### 2.3.1 `settings.reader.lua`
 
 Exact file in `device/mnt/us/koreader/settings.reader.lua` (`device_id` redacted
 in the repo copy). Relevant changes from the stock/earlier config:
@@ -83,14 +98,14 @@ in the repo copy). Relevant changes from the stock/earlier config:
 | `footer.book_time_to_read` / `pages_left` | `false` | Cleaner footer |
 | `footer.order` | off, page_progress, percentage, chapter_time_to_read, time, battery | Custom footer order |
 | `cre_header_*` (author/battery/chapter/clock/page/title) | `0` | Hide CRE running headers |
-| `auto_suspend_timeout_seconds` | `600` | Auto-suspend after 10 minutes idle. Requires the patched `powerd` (see `docs/10-sleep-and-powerd.md`); Exit → Sleep uses the same verified suspend path. |
+| `auto_suspend_timeout_seconds` | `600` | Auto-suspend after 10 minutes idle. Requires the patched `powerd` (see `docs/10-sleep-and-powerd.md` section 10.2); Exit → Sleep uses the same verified suspend path. |
 | `screensaver_type` | `"readingprogress"` | Sensible sleep screen |
 | `SSH_autostart` / `SSH_port` | `false` / `3333` | KOReader's SSH plugin off; our dropbear is on 22 |
 
 The resulting reader footer is a thin bar with page progress, percentage, time
 and battery.
 
-## `settings/gestures.lua`
+### 2.3.2 `settings/gestures.lua`
 
 Top-right corner tap opens Quick settings in both reader and file manager:
 
@@ -106,7 +121,9 @@ gesture_reader = {
 (The stock reader binding on top-right was `toggle_bookmark`; left-bottom
 corner toggle frontlight was kept.)
 
-## History and folder cleanup
+## 2.4 Reference: history cleanup, menu order and plugin note
+
+### 2.4.1 History and folder cleanup
 
 - KOReader's `history.lua` was cleaned to 14 real books (stale entries for
   `kTerm.sh`, `KOReader.sh`, install scripts, etc. removed). The file is
@@ -119,7 +136,7 @@ corner toggle frontlight was kept.)
 - `2-kindle-home.lua` also filters non-book extensions in the Home grid going
   forward, so a script opened from the browser does not clutter Home.
 
-## Note on kTerm / menu order
+### 2.4.2 Note on kTerm / menu order
 
 Earlier experiments added `"terminal"` to the top of the Tools menu in
 `/mnt/us/koreader/frontend/ui/elements/filemanager_menu_order.lua` and
@@ -130,4 +147,4 @@ you want the stock Tools menu order.
 The base KOReader plugin `/mnt/us/koreader/plugins/kinamp.koplugin/` (floating
 background KinAMP player / Bluetooth submenu) pre-existed; its Navidrome
 additions and related modifications are documented in
-`docs/09-navidrome.md`.
+`docs/09-navidrome.md` section 9.1.

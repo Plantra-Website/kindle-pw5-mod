@@ -1,14 +1,27 @@
 # 13 — E-ink panel, hwtcon refresh and waveform optimization
 
+**In plain English:** Explains how the e-ink panel refreshes, how fast each refresh mode is, and how the vendor waveform file was analyzed and copied into safer/optimized browser and KOReader profiles. These changes are independent of Chromium.
+
+**Risk:** medium — custom waveform profiles alter panel drive timing; production stays on the stock waveform and the original blob is never modified.
+
+## In this document
+- **13.1** Summary and hardware stack — panel and refresh chain
+- **13.2** Panel timing and isolated probe — measured mode durations and concurrency
+- **13.3** Waveform format, stress and profiles — frame layout, retention tests, staged profiles
+- **13.4** Reference — procfs audit and panel cleanup findings
+
+## 13.1 Summary and hardware stack
+
 This is the current reference for PW5 panel refresh behavior and the
 browser-independent e-ink/waveform work. Browser-specific rendering, the
-`eink_tune` shim and cleanup policy live in `docs/12-browser-performance.md`.
+`eink_tune` shim and cleanup policy live in `docs/12-browser-performance.md`
+sections 12.2 and 12.3.1.
 
-## Hardware display stack
+### 13.1.1 Hardware display stack
 
 - Panel: 1236×1648 e-ink, 8 bpp `StaticGray`/Y8 framebuffer (stride 1248).
-- Refresh chain: `ioctl(/dev/fb0, 0x4060462e MXCFB_SEND_UPDATE_MTK)` ->
-  `hwtcon_v2` -> panel. `lxinit` uses update scheme 2 (queue and merge).
+- Refresh chain: `ioctl(/dev/fb0, 0x4060462e MXCFB_SEND_UPDATE_MTK)` →
+  `hwtcon_v2` → panel. `lxinit` uses update scheme 2 (queue and merge).
 - Waveform data comes from `400_B158_HLD801_ED068KC5C6_TC.bin.gz` on
   `/mnt/wfm` (never modified); runtime reload is accepted via
   `echo "reload <path>" > /proc/hwtcon/cmd`.
@@ -17,7 +30,9 @@ browser-independent e-ink/waveform work. Browser-specific rendering, the
   pulse counts and waveform durations, so stress/probe runs must record
   start/end temperature zones.
 
-## Isolated `/dev/fb0` probe (no X/IGL) — current kernel floor
+## 13.2 Panel timing and isolated probe
+
+### 13.2.1 Isolated `/dev/fb0` probe (no X/IGL) — current kernel floor
 
 A standalone static ARM binary submits `MXCFB_SEND_UPDATE_MTK` directly and
 waits on `WAIT_FOR_ANY_UPDATE_COMPLETE`. It was run with KOReader/X stopped,
@@ -67,32 +82,7 @@ completion.
     changing the waveform LUT/panel drive, not ioctl sequencing.
 - `rAF` is the page/JS loop rate, **not** the panel refresh rate.
 
-## Kernel / procfs debug-knob audit (read-only)
-
-- `/proc/eink/waveform/human_version` reports
-  `400_B158_HLD801_ED068KC5C6_TC`; `/proc/hwtcon/temp` reported
-  `temp:21 temp_zone:7`.
-- `/proc/hwtcon/` exposes `cmd`, `error`, `fiti`, `lut_info`, `record`,
-  `reserved_buf`, `temp` (root-only). `lut_info`/`record`/`fiti` read as
-  `(null)` at normal log level; `error` holds buffer-layout diagnostics
-  (`fb`, `img`, `temp img`, `wb`, waveform buffers); `cmd` accepts the waveform
-  reload path (`echo reload [waveform_path] > /proc/hwtcon/cmd`).
-- Module parameters: `waveform_path=/mnt/wfm/waveform_to_use/...` and
-  `enable_debug_img_buffer=N`. No phase-duration/timing/overdrive parameter is
-  exposed.
-- `hwtcon_v2.ko` has internal `debug_*` test symbols (register poke, checksum,
-  LUT TCON test, collision simulation, etc.) and an `update_flags` low-byte
-  branch (`auto_waveform_replacement`), but no writable sysfs/procfs knob for
-  waveform phase length was found.
-- The active `400_B158_HLD801_ED068KC5C6_TC.bin.gz` blob (148,507 bytes gzip,
-  1,702,336 bytes uncompressed) was copied **read-only** from
-  `/mnt/wfm/waveform_to_use/` on `/dev/mmcblk0p2` (4 MB vfat). `/mnt/wfm` was
-  then unmounted. `/data/init_bin/wf_lut.gz` is a generic `400_B010...` LUT,
-  not the active panel blob.
-- Only `/dev/fb0` SEND/WAIT ioctls and `/proc/hwtcon/cmd` waveform reloads were
-  used; final full GC16 refresh was issued after stress updates.
-
-## Waveform file format, timing, stress results and scoped profiles
+## 13.3 Waveform format, timing, stress results and scoped profiles
 
 Parsed from `hwtcon_v2.ko` (`wf_lut_waveform_table_init` /
 `wf_lut_get_waveform_len`) and the real `400_B158_HLD801_ED068KC5C6_TC` blob:
@@ -181,7 +171,34 @@ untouched, original/stock copy is available for rollback, and the modified
 profiles are not active outside controlled tests until lifecycle integration.
 6-frame A2 cuts 3 of 9 active pulses and was not tested/adopted.
 
-## Panel-level cleanup findings
+## 13.4 Reference: procfs audit, cleanup findings and safety
+
+### 13.4.1 Kernel / procfs debug-knob audit (read-only)
+
+- `/proc/eink/waveform/human_version` reports
+  `400_B158_HLD801_ED068KC5C6_TC`; `/proc/hwtcon/temp` reported
+  `temp:21 temp_zone:7`.
+- `/proc/hwtcon/` exposes `cmd`, `error`, `fiti`, `lut_info`, `record`,
+  `reserved_buf`, `temp` (root-only). `lut_info`/`record`/`fiti` read as
+  `(null)` at normal log level; `error` holds buffer-layout diagnostics
+  (`fb`, `img`, `temp img`, `wb`, waveform buffers); `cmd` accepts the waveform
+  reload path (`echo reload [waveform_path] > /proc/hwtcon/cmd`).
+- Module parameters: `waveform_path=/mnt/wfm/waveform_to_use/...` and
+  `enable_debug_img_buffer=N`. No phase-duration/timing/overdrive parameter is
+  exposed.
+- `hwtcon_v2.ko` has internal `debug_*` test symbols (register poke, checksum,
+  LUT TCON test, collision simulation, etc.) and an `update_flags` low-byte
+  branch (`auto_waveform_replacement`), but no writable sysfs/procfs knob for
+  waveform phase length was found.
+- The active `400_B158_HLD801_ED068KC5C6_TC.bin.gz` blob (148,507 bytes gzip,
+  1,702,336 bytes uncompressed) was copied **read-only** from
+  `/mnt/wfm/waveform_to_use/` on `/dev/mmcblk0p2` (4 MB vfat). `/mnt/wfm` was
+  then unmounted. `/data/init_bin/wf_lut.gz` is a generic `400_B010...` LUT,
+  not the active panel blob.
+- Only `/dev/fb0` SEND/WAIT ioctls and `/proc/hwtcon/cmd` waveform reloads were
+  used; final full GC16 refresh was issued after stress updates.
+
+### 13.4.2 Panel-level cleanup findings
 
 - A paused X framebuffer capture (`xwd`) matched the decoded WebM frame at the
   paused time pixel-for-pixel (MSE 0.0), proving Chromium/framebuffer content
@@ -193,7 +210,7 @@ profiles are not active outside controlled tests until lifecycle integration.
   flashed black every ~3 s and made subsequent frame stacking worse. Production
   therefore keeps periodic `clean-nth` as partial AUTO on the video rect and
   uses full-panel GC16 `umode=1` only on idle/union cleanup; details are in
-  `docs/12-browser-performance.md`.
+  `docs/12-browser-performance.md` section 12.4.2.
 - The panel on-disk `/mnt/wfm` blob was never modified; original waveform is
   always recoverable. Scoped profile files and reload validation are above.
 
