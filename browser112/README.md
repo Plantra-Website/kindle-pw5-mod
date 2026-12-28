@@ -88,7 +88,8 @@ to render Skia in `kGray_8`.
     marker queue).
 
   Add `EINK_TUNE_LOG=/tmp/eink_tune.log` only for profiling. A2 is 1-bit; see
-  `docs/12-browser-performance.md` for measurements and trade-offs.
+  `docs/12-browser-performance.md` for browser/cleanup behavior and
+  `docs/13-eink-panel-and-waveform.md` for panel timing and waveform work.
 
 ## Device paths
 
@@ -105,3 +106,37 @@ to render Skia in `kGray_8`.
 - `/mnt/us/backups/chromium-browser.112.orig` — stock Ubuntu 18.04 Chromium
   payload backup. The live chroot now uses the source-built Chromium 112
   (`112.0.5615.49`) with the Y8 patch from `chromium-112-kindle-y8.patch`.
+
+## Chromium 112 source-build notes (built, installed and verified on the Kindle)
+
+The clean armv7 source build (`112.0.5615.49`) completed and is installed in the
+browser chroot; the old Ubuntu 18.04 Chromium payload is kept only as a backup
+on the device/Mac. Key build settings used:
+
+- armv7 hard-float, `-mfpu=neon-vfpv4 -mthumb -mtune=cortex-a53`, clang-16/lld
+- bionic glibc 2.27 sysroot, `host_cpu="arm"`
+- `dcheck_always_on=false`, `enable_expensive_dchecks=false`
+- `use_dawn=false`, `enable_swiftshader=false`, `enable_vulkan=false`,
+  `enable_remoting=false`, `use_qt=false`, `rtc_use_pipewire=false`
+- no LTO, symbol level 0
+- source patch: `browser112/chromium-112-kindle-y8.patch`
+
+**Strip the final executable.** With `symbol_level=0` + `is_official_build=false`,
+the linked `chrome` is still unstripped: the build produced 269,210,820 bytes
+because `.symtab`/`.strtab` held ~131 MB of symbols (text+data itself is only
+~138 MB). `strip --strip-all chrome` brings it to 138,068,716 bytes — smaller
+than the patched Ubuntu 112 binary (146,004,504 bytes). The stripped artifact is
+at `out/armhf/chrome.stripped` on the build server; deploy that one.
+
+**Status (2026-12-27): built, installed and verified on the Kindle.** The
+stripped `chrome` (renamed `chromium-browser`) plus `resources.pak`,
+`chrome_*_percent.pak`, `icudtl.dat`, `snapshot_blob.bin`,
+`v8_context_snapshot.bin`, `locales/en-US.pak`, `MEIPreload` and
+`chrome_crashpad_handler` were installed into
+`/var/local/browser112/usr/lib/chromium-browser/`. Verified:
+`ldd` has no missing libs; `--version` = `Chromium 112.0.5615.49`; headless
+`--dump-dom` rendered HTML; full Y8 X session via `browser112.sh` rendered
+Google with the bottom matchbox keyboard (screenshot checked). The chroot
+image uses ~361 MB / 566 MB free after install. Old Ubuntu Chromium package
+payload backup: `/tmp/kindle-old-chromium112/` on the Mac and
+`/mnt/us/backups/chromium-browser.112.orig` on the Kindle.

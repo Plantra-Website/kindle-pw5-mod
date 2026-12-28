@@ -60,12 +60,14 @@ docs/03-frontlight-poweroff.md         sysfs frontlight patch + Exit poweroff/re
 docs/04-on-demand-x-and-kinamp.md      manual_x, kinamp.sh wrapper, KinAMP binary patch
 docs/05-bluetooth-picker.md            bt_menu.lua/sh GTK picker details
 docs/06-bluetooth-stereo.md            root cause, offsets, verification, test tones
-docs/07-verification-and-recovery.md   checks, backup list, restore commands
+docs/07-verification.md                device verification checklist
+docs/14-recovery-and-rollback.md       files changed, backup list, restore commands
 docs/08-investigation-log.md           dead ends / lessons learned
 docs/09-navidrome.md                   Navidrome/Subsonic streaming browser in the KinAMP plugin
 docs/10-sleep-and-powerd.md            powerd pbisplash fix, suspend/resume verification, auto-suspend/RTC notes
 docs/11-memory-and-swap.md             zram 512 MiB swap, inspection, resizing, Chromium memory flags, no-disk-swap notes
-docs/12-browser-performance.md         measured browser/video fps, damage/paint path, hwtcon/IGL profiling, eink_tune, optimization roadmap
+docs/12-browser-performance.md         browser/video performance, damage/paint path, eink_tune cleanup, browser artifact findings
+docs/13-eink-panel-and-waveform.md     panel timing, hwtcon probes, waveform format, stress results, scoped profiles
 docs/legacy_boot_timeline_sample.txt   one old boot trace kept for reference
 
 LICENSE                                GNU GPL v3.0-or-later for this repo's original content
@@ -165,7 +167,7 @@ Thumb call sequence are easier to get right that way.
   (/mnt/us/browser112/400_B158_browser.bin.gz and ..._koreader.bin.gz) are
   generated and reload-tested, with stock fallback; production still uses the
   stock waveform until boot/browser profile switching is wired (see
-  `docs/12-browser-performance.md`).
+  `docs/12-browser-performance.md` and `docs/13-eink-panel-and-waveform.md`).
 
 ## License
 
@@ -193,7 +195,7 @@ This is a public reference/handoff repo, not a backup of one person's Kindle:
   `/var/local/koreader-ux-backup/kinamp.koplugin-orig`); the modified Navidrome
   version is in `navidrome/` and `device/mnt/us/koreader/plugins/kinamp.koplugin/`.
   Its config exists only on the device at `/mnt/us/KinAMP/.navidrome.conf`.
-- Stock binary/rootfs backups referenced in `docs/07-verification-and-recovery.md`
+- Stock binary/rootfs backups referenced in `docs/14-recovery-and-rollback.md`
   live on the Kindle (`/mnt/us/backups/`, `/var/local/koreader-ux-backup/`), not
   in git (except tiny text copies). Keep them current before patching, and test
   on a device you can recover.

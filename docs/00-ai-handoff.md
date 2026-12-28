@@ -37,7 +37,7 @@ sources are stopped — do not remove them without understanding those effects.
 | On-demand X / KinAMP | `kinamp.sh` wrapper starts X via `/sbin/start x`, stops it on exit; KinAMP BT button patched to open `bt_menu.sh` picker; BT stack untouched by RAM saver | `docs/04`, `docs/05` |
 | Bluetooth stereo | `audiomgrd` `0x5edc` (`mov r2,#2`), `libbluetooth.so` `0xdbfe8` (`num_channel=2`); stock SBC negotiation kept; verified L/R test tones | `docs/06`, `tools/patch_binaries.py` |
 | Navidrome | Streaming browser in `kinamp.koplugin` + `navidrome/`; config `/mnt/us/KinAMP/.navidrome.conf` is **not** in repo | `docs/09` |
-| Chromium 112 browser | Ubuntu 18.04 armhf chroot at `/var/local/browser112`; source-built Chromium 112 with Y8 patch; launcher `/mnt/us/browser112/`; KOReader plugin Tools → Web browser; 8-bit Y8 Xorg with Skia `kGray_8`; bottom matchbox keyboard; return to KOReader; `eink_tune.so` LD_PRELOAD via x.conf clears hwtcon `update_flags`, uses A2 for large partial updates, runs periodic partial AUTO cleanup every 24 fast frames and idle/union full-panel GC16 `umode=1` cleanup; `chrome112.sh` suppresses restore-pages bubble; scoped waveform profiles (browser 7-frame zone-7 A2; KOReader 8-frame zone-7 A2 + zero-hold trims; stock fallback) generated under `/mnt/us/browser112/`, production still stock until browser/boot lifecycle wiring | `browser112/README.md`, `browser112/chromium-112-kindle-y8.patch`, `browser112/eink_tune.c`, `browser112/make_waveform_profiles.py`, `docs/12-browser-performance.md` |
+| Chromium 112 browser | Ubuntu 18.04 armhf chroot at `/var/local/browser112`; source-built Chromium 112 with Y8 patch; launcher `/mnt/us/browser112/`; KOReader plugin Tools → Web browser; 8-bit Y8 Xorg with Skia `kGray_8`; bottom matchbox keyboard; return to KOReader; `eink_tune.so` LD_PRELOAD via x.conf clears hwtcon `update_flags`, uses A2 for large partial updates, runs periodic partial AUTO cleanup every 24 fast frames and idle/union full-panel GC16 `umode=1` cleanup; `chrome112.sh` suppresses restore-pages bubble; scoped waveform profiles (browser 7-frame zone-7 A2; KOReader 8-frame zone-7 A2 + zero-hold trims; stock fallback) generated under `/mnt/us/browser112/`, production still stock until browser/boot lifecycle wiring | `browser112/README.md`, `browser112/chromium-112-kindle-y8.patch`, `browser112/eink_tune.c`, `browser112/make_waveform_profiles.py`, `docs/12-browser-performance.md`, `docs/13-eink-panel-and-waveform.md` |
 
 ## Binary patches at a glance
 
@@ -104,40 +104,6 @@ Stock backups on device: `/mnt/us/backups/powerd.orig`,
     (currently `22`). Older revisions used `3344`; the archived legacy boot
     trace and investigation log still mention that historical port.
 
-## Chromium 112 source-build notes (built, installed and verified)
-
-The clean armv7 source build (`112.0.5615.49`) completed and is installed in the
-browser chroot; the old Ubuntu 18.04 Chromium payload is kept only as a backup
-on the device/Mac. Key build settings used:
-
-- armv7 hard-float, `-mfpu=neon-vfpv4 -mthumb -mtune=cortex-a53`, clang-16/lld
-- bionic glibc 2.27 sysroot, `host_cpu="arm"`
-- `dcheck_always_on=false`, `enable_expensive_dchecks=false`
-- `use_dawn=false`, `enable_swiftshader=false`, `enable_vulkan=false`,
-  `enable_remoting=false`, `use_qt=false`, `rtc_use_pipewire=false`
-- no LTO, symbol level 0
-- source patch: `browser112/chromium-112-kindle-y8.patch`
-
-**Strip the final executable.** With `symbol_level=0` + `is_official_build=false`,
-the linked `chrome` is still unstripped: the build produced 269,210,820 bytes
-because `.symtab`/`.strtab` held ~131 MB of symbols (text+data itself is only
-~138 MB). `strip --strip-all chrome` brings it to 138,068,716 bytes — smaller
-than the patched Ubuntu 112 binary (146,004,504 bytes). The stripped artifact is
-at `out/armhf/chrome.stripped` on the build server; deploy that one.
-
-**Status (2026-12-27): built, installed and verified on the Kindle.** The
-stripped `chrome` (renamed `chromium-browser`) plus `resources.pak`,
-`chrome_*_percent.pak`, `icudtl.dat`, `snapshot_blob.bin`,
-`v8_context_snapshot.bin`, `locales/en-US.pak`, `MEIPreload` and
-`chrome_crashpad_handler` were installed into
-`/var/local/browser112/usr/lib/chromium-browser/`. Verified:
-`ldd` has no missing libs; `--version` = `Chromium 112.0.5615.49`; headless
-`--dump-dom` rendered HTML; full Y8 X session via `browser112.sh` rendered
-Google with the bottom matchbox keyboard (screenshot checked). The chroot
-image uses ~361 MB / 566 MB free after install. Old Ubuntu Chromium package
-payload backup: `/tmp/kindle-old-chromium112/` on the Mac and
-`/mnt/us/backups/chromium-browser.112.orig` on the Kindle.
-
 ## Quick verification from SSH
 
 ```sh
@@ -168,12 +134,14 @@ matching the table above; settings `auto_suspend_timeout_seconds = 600`,
 - `docs/04-on-demand-x-and-kinamp.md` — manual X, kinamp.sh wrapper, KinAMP patch
 - `docs/05-bluetooth-picker.md` — GTK picker details
 - `docs/06-bluetooth-stereo.md` — stereo root cause, offsets, test tones
-- `docs/07-verification-and-recovery.md` — checklist, backups, rollback
-- `docs/08-investigation-log.md` — dead ends and lessons
+- `docs/07-verification.md` — device verification checklist
+- `docs/08-investigation-log.md` — historical dead ends and lessons
 - `docs/09-navidrome.md` — Navidrome streaming in KinAMP
 - `docs/10-sleep-and-powerd.md` — powerd pbisplash fix + suspend/resume
 - `docs/11-memory-and-swap.md` — zram swap, resizing, Chromium memory flags
-- `docs/12-browser-performance.md` — current browser/video performance, cleanup policy, artifact findings, waveform profiles and integration next steps
+- `docs/12-browser-performance.md` — Chromium browser/video performance, cleanup policy and integration next steps
+- `docs/13-eink-panel-and-waveform.md` — panel timing, hwtcon probes, waveform format/stress/profiles
+- `docs/14-recovery-and-rollback.md` — files changed, backups, restore/rollback commands
 - `README.md` — summary table, repo map, patch recipes
 - `LICENSE` — GNU GPL v3.0-or-later for this repo's original content
 - `ATTRIBUTION.md` + `LICENSES/` — KinAMP (GPL-3.0), KOReader (AGPL-3.0),

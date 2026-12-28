@@ -1,68 +1,4 @@
-# 07 — Verification checklist, backups and recovery
-
-## Verification checklist
-
-Status reflects what was tested during the original work; items marked
-"verify on your unit" are implemented but worth re-checking after any change.
-
-### SSH / boot
-
-- [x] Root SSH on port 22 works early after boot:
-  `ssh -p 22 root@<kindle-ip>` (replace with the Kindle's DHCP address).
-- [x] Login output is clean (no NOTICE/ERROR banner; `wc -c /etc/motd` == 0).
-- [x] After reboot: `reader.lua` running at ~20–21 s uptime, no `Xorg`/`awesome`,
-      `MemAvailable` ≈ 223 MB.
-- [x] `jobman` recovery prompt/log gone.
-- [x] Bluetooth daemons alive after boot (`pidof btmanagerd acsbtfd audiomgrd`;
-      `wmt_service` in process list).
-
-Useful checks from SSH:
-
-```sh
-uptime
-initctl list | grep -E '^(x |koreader |system_setup|jobman|lab126_gui|framework )'
-pidof reader.lua Xorg KinAMP btmanagerd acsbtfd audiomgrd
-grep -E 'MemFree|MemAvailable' /proc/meminfo
-ls -l /etc/upstart/*.disabled
-```
-
-### KOReader UX
-
-- [x] Home = History cover grid titled "Home / Recently read"; closing a book
-      returns Home; house icon returns Home; `.sh`/non-book entries hidden.
-- [x] Top-right corner tap opens Quick settings; brightness/warmth sliders,
-      Wi-Fi/Night/Refresh toggles, clock/battery line shown; tap outside closes.
-- [x] Frontlight moves the real LED via sysfs (`fp9966-bl1/bl0`), value saved to
-      `/mnt/us/frontlight.conf`; KOReader startup does not force a value.
-      (verify persistence across reboot/launch on your unit)
-- [x] Exit → Power off clears the e-ink screen with FBInk before `/sbin/poweroff`
-      (verify screen is blank on your unit); Exit → Reboot works.
-- [x] Exit → Sleep / power button enters `Screen Saver` → `Ready to suspend` →
-      kernel `mem` suspend; a short power-button press wakes to KOReader with
-      frontlight, Wi-Fi and Bluetooth daemons intact (see
-      `10-sleep-and-powerd.md`). Auto-suspend is enabled (`600` s) with the
-      patched `powerd`; KOReader resets powerd's t1 timer every 4 min.
-
-### KinAMP / X
-
-- [x] Opening `kinamp.sh` from KOReader stops KOReader, starts X, launches
-      KinAMP; closing KinAMP stops X and brings KOReader back.
-- [x] KinAMP Bluetooth button does not freeze; opens the GTK picker
-      (`xwininfo -root -tree` shows `L:D_N:dialog_ID:com.kbarni.kinamp.bt`;
-      `xwd -root` screenshot showed it).
-- [x] Picker Connect/Disconnect LIPC actions work (verify on your unit with
-      your headset; direct `lipc-set-prop ... Connect <MAC>` verified during
-      investigation).
-
-### Bluetooth stereo
-
-- [x] `audiomgrd` logs `OutputDataTrans:r 48000 n 2` and mixer playOut ring has
-      L/R separation.
-- [x] `libbluetooth` runtime shows `sampling_freq=48000 num_channel=2
-      bit_per_sample=16`, SBC `channels=2 mode=2`.
-- [x] Left-only 440 Hz test WAV plays only in the left ear; right-only only in
-      the right ear (WH-CH720N).
-- [x] `verify_bt_stereo.lua` reports `OK: stereo PCM feeding configured`.
+# 14 — Files changed, backups and recovery / rollback
 
 ## Files changed on the device (quick list)
 
@@ -210,12 +146,10 @@ cp /mnt/us/documents/kinamp.sh.bak /mnt/us/documents/kinamp.sh
 Around X/KinAMP sessions Wi-Fi can drop for 20–60 s. Retry port 22 with
 `nc -w1 -G1 <kindle-ip> 22`; `ping` often loses packets even when SSH works.
 
-## Debug logs
+## Notes
 
-- `/tmp/kinamp_run.log` — KinAMP GUI/startkinamp output
-- `/tmp/kinamp_bt.log` — `bt_menu.lua` log
-- `/tmp/sshd-koreader.err` — dropbear output
-- `/tmp/x.err` — X/lxinit output
-- `/var/log/messages` — system/Bluetooth/audio daemon logs (grep `btmanagerd`,
-  `audiomgrd`, `acsbtfd`, `KinAMP`)
-- `dmesg` / `/var/log/messages` for kernel/bt events
+- Browser config files are in the repo under `device/etc/upstart/x.conf` and
+  `browser112/`; production x.conf/eink_tune.so/chrome112.sh can be restored from
+  there. Waveform profiles on `/mnt/us/browser112/400_B158_*.bin.gz` include a
+  stock copy; `/mnt/wfm` remains untouched.
+- Always `mntroot rw` before restoring rootfs files; `sync` afterwards.

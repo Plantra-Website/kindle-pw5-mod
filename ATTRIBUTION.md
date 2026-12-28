@@ -97,7 +97,7 @@ you modify, and comply with the licenses below.
   contains MD5 checksums, byte offsets, patch recipes and documentation that
   operate on binaries dumped from your own device (`tools/patch_binaries.py`).
   Keep stock backups on your device as described in
-  `docs/07-verification-and-recovery.md`.
+  `docs/14-recovery-and-rollback.md`.
 - A few stock/edited configuration or notice snippets are included as
   reference copies because they are part of the documented setup:
   `device/etc/upstart/*`, `device/etc/profile`,
@@ -137,4 +137,4 @@ not override those terms; when combining them, follow both licenses' terms
 
 No warranty is provided; modifying a Kindle rootfs and flashing binaries can
 brick the device or void warranties. Test on a recoverable device and keep the
-stock backups listed in `docs/07-verification-and-recovery.md`.
+stock backups listed in `docs/14-recovery-and-rollback.md`.

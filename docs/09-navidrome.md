@@ -106,7 +106,7 @@ Original KinAMP plugin backed up at:
   `--no-check-certificate`, which is what `KinAMP-minimal` uses for `https://`
   streams.
 
-## Bugs hit and fixed (useful if modifying this code)
+## Implementation notes / pitfalls
 
 1. `for _, x in ipairs(...)` shadowed gettext `_()`, causing
    `attempt to call local '_' (a number value)` and crashing KOReader. All
@@ -138,40 +138,25 @@ Original KinAMP plugin backed up at:
 - On-device listening test still depends on Wi-Fi + connected Bluetooth
   headset.
 
-## Ideas / next steps
 
-- Cover art for the player (`getCoverArt`, save to `/tmp` and point
-  `status.cover` at it).
-- Playlist / queue management beyond replacing the queue with an album.
-- Optional token/salt storage instead of plaintext password.
-- Pagination for search songs/albums, artist browsing (`getArtists`).
+## Bluetooth device switching behavior
 
+KinAMP/KOReader Bluetooth connection handling on FW 5.17.1.0.3:
 
-## Follow-up: Bluetooth device switching (after KOReader 2026.07.1 update)
-
-Symptoms observed: switching from WH-CH720N to JBL Charge 5 via the KinAMP
-device list timed out (`BT: ... did not connect`), and starting a player could
-log `BT: radio did not reach state 0` / `ensureBTconnection` failures and leave
-btfd refusing property reads until a reboot.
-
-Cause and fix:
-
-- `kinamp_bt.lua`: `armKeepalive` used to power-cycle the radio to latch
-  `ensureBTconnection`, but FW 5.17.1's btfd has no such property
-  (`lipcErrNoSuchProperty`) and `BTenable 0:1` did not reach state 0. It now
-  leaves an already-on radio and its active link alone.
+- `kinamp_bt.lua` `armKeepalive` leaves an already-on radio and active link
+  alone instead of power-cycling it (btfd has no `ensureBTconnection` property;
+  `BTenable 0:1` did not reach state 0).
 - `kinamp_bt.lua` / `bt_menu.lua`: btfd refuses to connect a second A2DP device
-  while another is connected. Connecting now disconnects any other connected
-  device first, waits, then sends `Connect <MAC>`.
-- Verified manually: disconnect WH-CH720N -> Connect JBL Charge 5 ->
-  `BTstate=2`, `BTconnectedDevName=JBL Charge 5`, `bt_a2dp_hw:start_audio_datapath`
-  and `BTIF_MEDIA_START_AA_TX` logged, stream playing.
+  while another is connected, so Connect first disconnects any other connected
+  device, waits, then sends `Connect <MAC>`.
+- Verified: disconnect WH-CH720N -> Connect JBL Charge 5 -> `BTstate=2`,
+  `BTconnectedDevName=JBL Charge 5`, `bt_a2dp_hw:start_audio_datapath` and
+  `BTIF_MEDIA_START_AA_TX` logged, stream playing.
 
+## Known headset behavior
 
-## Update: JBL Charge 5 silence
-
-Reverting the optional `0xde770` SBC-mode forcing patch in `libbluetooth.so`
-(keeping `0xdbfe8 num_channel=2`) made the JBL Charge 5 play. JBL negotiates
-SBC Joint Stereo (mode 3); WH-CH720N negotiates Stereo (mode 2). Both are
-2-channel and preserve L/R. Final libbluetooth md5:
-`54bc2242507b184920c31b714af77e74`.
+JBL Charge 5 requires stock SBC negotiation (uses Joint Stereo, mode 3);
+WH-CH720N negotiates Stereo (mode 2). Both are two-channel and preserve L/R.
+This matches the final `libbluetooth.so` build with only the `0xdbfe8`
+`num_channel=2` patch (`0xde770` SBC-mode forcing reverted) — see
+`docs/06-bluetooth-stereo.md`.

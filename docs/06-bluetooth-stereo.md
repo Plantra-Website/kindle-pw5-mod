@@ -114,28 +114,22 @@ Offsets in the same `libbluetooth.so`:
 | `bta_av_sbc_up_sample_8s` | `0x89860` |
 | `bta_av_sbc_up_sample_8m` | `0x89a30` |
 
-### Optional/companion patch: force SBC Stereo mode (`0xde770`)
+### Optional SBC mode forcing (`0xde770`) — not used
 
-`libbluetooth.so` stock already defaults to Joint Stereo; during debugging the
-SBC encoder was also forced to plain Stereo mode. In the codec-config handler
-at `0xde770`:
-
-| | bytes | instruction |
-|---|---|---|
-| stock | `0a20dae5` | `ldrb r2, [r10, #0xa]` (negotiated mode byte) |
-| patched | `0220a0e3` | `mov r2, #2` (Stereo) |
-
-This is stored as SBC mode param at `F+0x3a` = `2`. SBC channel-mode nibble
-values: Mono=`0x08`, Dual=`0x04`, Stereo=`0x02`, Joint=`0x01`. The essential
-stereo fix is the `0xdbfe8` `num_channel=2` patch; `0xde770` just pins the
-encoder to plain Stereo. Both are included in the final `libbluetooth.so`.
+`libbluetooth.so` stock already negotiates SBC channel mode with the headset.
+A debug patch at `0xde770` (`ldrb r2, [r10, #0xa]` -> `mov r2, #2`) forcing
+plain Stereo was tested and then **reverted**: with it forced, the JBL Charge 5
+connected but produced no sound; with stock negotiation JBL uses Joint Stereo
+(mode 3) and WH-CH720N uses Stereo (mode 2), both two-channel with proper L/R.
+The final build keeps stock negotiation and only the `0xdbfe8 num_channel=2`
+patch.
 
 Final SBC params at `F+0x38` (`libbluetooth` base + `0x205588`) after fix:
 
 | offset | field | value |
 |---|---|---|
 | `+0` | rate code | `3` (48 kHz) |
-| `+2` | mode | `2` (Stereo, from patch) |
+| `+2` | mode | negotiated: `2` (Stereo) or `3` (Joint Stereo) |
 | `+4` | subbands | `8` |
 | `+6` | channels | `2` |
 | `+8` | blocks | `16` |
@@ -144,15 +138,14 @@ Final SBC params at `F+0x38` (`libbluetooth` base + `0x205588`) after fix:
 
 - Stock md5: `5607a4b1e0bb44ce22f0bfa17a6d17db`
 - Patched md5: `54bc2242507b184920c31b714af77e74`
-- Patches: `0xde770` (`0a20dae5` -> `0220a0e3`) and `0xdbfe8`
-  (`0130a0e3` -> `0230a0e3`)
+- Patch: `0xdbfe8` (`0130a0e3` -> `0230a0e3`, `num_channel=1 -> 2`);
+  `0xde770` SBC-mode force is **not applied** (reverted).
 - Backups: `/mnt/us/libbluetooth.so.orig` (stock),
   `/var/local/koreader-ux-backup/libbluetooth.so.orig`; patched copies
   `/mnt/us/libbluetooth.so.stereo3`,
-  `/var/local/koreader-ux-backup/libbluetooth.so.stereo3`.
-
-Intermediate files `libbluetooth.stereo` / `libbluetooth.so.stereo2` on the
-device are history from the investigation; final is `stereo3`.
+  `/var/local/koreader-ux-backup/libbluetooth.so.stereo3` (verify md5 is the
+  final `54bc...` before copying; backup of the earlier two-patch build:
+  `/var/local/koreader-ux-backup/libbluetooth.so.stereo3-numch2`).
 
 ## Deploy + restart
 
@@ -226,18 +219,3 @@ struct; `dumpmem.lua` can snapshot 8 KiB from `0x205550` and look at:
   verify md5 before patching.
 - Auto-reconnect may pick a different paired device first (JBL etc.); use
   `lipc-set-prop -s com.lab126.btfd Connect <MAC>` or the KinAMP picker.
-
-
-## Update: 0xde770 SBC-mode patch reverted (JBL Charge 5 fix)
-
-The optional `0xde770` patch forcing SBC mode=2 (plain Stereo) was reverted to
-stock `ldrb r2,[r10,#0xa]`. With it forced, the JBL Charge 5 connected and
-opened A2DP but produced no sound; after restoring stock negotiation JBL plays
-(`mode=3` = Joint Stereo, still 2 channels / true stereo) and WH-CH720N keeps
-playing (`mode=2` = Stereo). The essential stereo fix remains only the
-`0xdbfe8` `num_channel=2` patch.
-
-- Final libbluetooth md5: `54bc2242507b184920c31b714af77e74`
-- Backup of previous two-patch build:
-  `/var/local/koreader-ux-backup/libbluetooth.so.stereo3-numch2`
-- Stock backup unchanged: `/var/local/koreader-ux-backup/libbluetooth.so.orig`
