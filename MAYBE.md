@@ -76,13 +76,24 @@ before trying anything on the device.
 ## 5. System / reliability / security
 
 - **Boot-time audit remaining candidates**
-  - Defer `g_mass_storage` modprobe (~0.8 s) in `filesystems_userstore` pre-start.
-  - Rootfs ext3 journal recovery / `e2fsck` stall (~0.75 s); needs offline fsck.
-  - Trim/lazy-load remaining KOReader plugin load (KinAMP Dispatcher/player/backend,
-    unused stock plugins); profile residual stock boot activity (`btmanagerd`,
-    `fsp`, `syslog-ng`, `loop0`) during 10–22 s. (`nice -20` + `ionice -c 1 -n 0`
-    already tested and enabled; effect small vs removing contention.)
-  - Optional pre-hook checks: `filesystems_userstore` / `system_setup` milestones.
+  - Done 2026-12-28: KinAMP player/backend lazy-load; 10 unused stock plugins
+    disabled; LIPC wait shim fixes early `lipc-wait-event`/EPIPE busy loop;
+    appmgrd mesquite seed marker; iptables backoff; full fallback restore list.
+  - Ruled out by profiling: early stock-UI-core stop (cvm/pillow/stored/
+    framework/kb are not running during KOReader Lua init); `g_mass_storage`
+    modprobe deferral (measured ~0.05 s, not ~0.8 s, and risks USB gadget).
+  - Rootfs ext3 warning / offline `e2fsck` (~0.77 s between mount and re-mount
+    at ~3.05–3.82 s); needs offline fsck, not live.
+  - `/etc/upstart/userstore start` is ~1.0 s before `mounted_userstore` (vfat
+    fsck/mount/FUSE); any optimization touches USB recovery path.
+  - Residual Lua phase (~8 s): FileManager/widget compile dominates; consider
+    deeper lazy-require work or moving more hot dirs into an ext3 cache (watch
+    update/staleness caveats). Residual stock contention: `rcm` startup spike,
+    `loop0`, `syslog-ng`, `init.exe`; deferred `/mnt/us` `find` spike at ~25 s
+    could be delayed further or given idle I/O priority.
+  - Manual UI checks pending: Quick Settings, frontlight brightness/warmth,
+    open/close returns Home, house icon, waveform zone 7↔8, Reboot/Power off,
+    Jobman handoff, missing/failing `reader.lua` in-place fallback test.
 - **Wi-Fi and SSH resilience**
   - Better Wi-Fi reconnect script, SSH key-only auth or subnet restriction, and
     a small system health page/log.

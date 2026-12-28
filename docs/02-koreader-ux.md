@@ -106,6 +106,7 @@ in the repo copy). Relevant changes from the stock/earlier config:
 | `auto_suspend_timeout_seconds` | `600` | Auto-suspend after 10 minutes idle. Requires the patched `powerd` (see `docs/10-sleep-and-powerd.md` section 10.2); Exit → Sleep uses the same verified suspend path. |
 | `screensaver_type` | `"readingprogress"` | Sensible sleep screen |
 | `SSH_autostart` / `SSH_port` | `false` / `3333` | KOReader's SSH plugin off; our dropbear is on 22 |
+| `plugins_disabled` | `calibre`, `cloudstorage`, `exporter`, `hello`, `japanese`, `newsdownloader`, `opds`, `qrclipboard`, `vocabbuilder`, `wallabag` | Unused stock plugins trimmed from boot to save ~0.5–1 s of Lua/network module load; re-enable per-plugin in Plugin management or remove its entry |
 
 The resulting reader footer is a thin bar with page progress, percentage, time
 and battery.
@@ -152,4 +153,8 @@ you want the stock Tools menu order.
 The base KOReader plugin `/mnt/us/koreader/plugins/kinamp.koplugin/` (floating
 background KinAMP player / Bluetooth submenu) pre-existed; its Navidrome
 additions and related modifications are documented in
-`docs/09-navidrome.md` sections 9.1 and 9.2.1.
+`docs/09-navidrome.md` sections 9.1 and 9.2.1. Its `main.lua` now lazy-loads
+`kinamp_player` (widget stack) and `kinamp_backend` on first use, and only
+closes an already-loaded Bluetooth handle on exit, so an unused KinAMP install
+adds minimal startup cost while Dispatcher action registration and menu entries
+remain available.

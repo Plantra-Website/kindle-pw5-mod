@@ -19,9 +19,9 @@ Use this document before editing the device or when undoing a change: section 14
 
 Rootfs (run `mntroot rw`; this unit's persistent `rw` rootfs is debug-only):
 
-- `/etc/upstart/koreader.conf` — early hook: userstore bind + `/var/local/koreader-hot-<rev>` libs/common cache, background iptables re-check loop (TCP 22 + UDP 8134), dropbear 22, early non-UI bloat stop, deferred RAM saver, preflight/watchdog and in-place stock fallback
-- `/etc/upstart/koreader-early-stop.conf` — stops late-starting heavy lab126 children with `--no-wait` in normal KOReader mode (skips stock/fallback)
-- `/etc/upstart/appmgrd.conf` — post-start mesquite reseed only when `/var/local/mesquite` is absent
+- `/etc/upstart/koreader.conf` — early hook: userstore bind + `/var/local/koreader-hot-<rev>` libs/common cache, background iptables re-check loop with 0.5/1/2/4 s backoff (TCP 22 + UDP 8134), dropbear 22, full early-stop list stopped with `--no-wait`, deferred RAM saver, preflight/watchdog and in-place stock fallback (`resume_stock_inplace` restores the full early-stop list)
+- `/etc/upstart/koreader-early-stop.conf` — stops late-starting heavy lab126 children with `--no-wait` in normal KOReader mode (skips stock/fallback); keep its `JOBS` list in sync with `EARLY_STOPPED_JOBS` in `koreader.conf`
+- `/etc/upstart/appmgrd.conf` — post-start skips the mesquite overlay copy only when `/var/local/mesquite` has a firmware-matching `/var/local/mesquite/.koreader-seeded` marker and key files; otherwise safely merges `/opt/var/local/mesquite` into the existing tree
 - `/etc/upstart/x.conf` — `start on manual_x`; `eink_tune` preload + cleanup env; unsets `LD_PRELOAD` in stock mode
 - `/etc/upstart/bootguard.conf` — last-resort stock-X fallback if `/mnt/us` hook never runs
 - `/etc/upstart/system_setup_after_shpm.conf` — added `start on started system_setup`
@@ -42,13 +42,16 @@ Rootfs (run `mntroot rw`; this unit's persistent `rw` rootfs is debug-only):
 
 User store (`/mnt/us`, always writable):
 
-- `/mnt/us/koreader/koreader.sh` — skip pillow disable LIPC; drop `stored` from `TOGGLED_SERVICES` (avoids Mesquite restart reboot on early failure); `KOREADER_FASTBOOT=1` skips the 250 ms pillow-redraw sleep; `crash.log` rotates only when >500000 bytes; asynchronous `/sbin/stop --no-wait`, exit `/sbin/start`
+- `/mnt/us/koreader/koreader.sh` — skip pillow disable LIPC; drop `stored` from `TOGGLED_SERVICES` (avoids Mesquite restart reboot on early failure); `KOREADER_FASTBOOT=1` skips the 250 ms pillow-redraw sleep and the duplicate `TOGGLED_SERVICES` stop loop; adds `/mnt/us/koreader/bin` to `PATH`; `crash.log` rotates only when >500000 bytes; asynchronous `/sbin/stop --no-wait`, exit `/sbin/start`
+- `/mnt/us/koreader/bin/lipc-wait-event` — PATH shim that waits for `lipc-probe com.lab126.powerd` then execs `/usr/bin/lipc-wait-event`; prevents the early-boot EPIPE fake-input busy loop; logs wait count to `/var/tmp/lipc-wait-event.log`
 - `/mnt/us/koreader/hot-cache-libs.sh` — builds `/var/local/koreader-hot-<git-rev>/{libs,common}` ext3 cache for the boot hook; cache dir not in repo
 - `/var/local/koreader-hot-<git-rev>/` — generated ext3 cache (20.8 MB); safe to delete/rebuild; hook falls back to `/mnt/us` when absent
+- `/var/local/mesquite/.koreader-seeded` — generated firmware-keyed seed marker; delete to force the appmgrd mesquite repair/overlay copy on next boot
+- `/mnt/us/koreader/plugins/kinamp.koplugin/main.lua` — lazy-loads `kinamp_player`/`kinamp_backend` on first use; Dispatcher action registration preserved
 - `/mnt/us/browser112/waveform_profile.sh` — scoped waveform loader with stock fallback and `/var/local/waveform-profiles/*.wbf` raw cache; logs to `/mnt/us/koreader-boot.log`
 - `/mnt/us/battery-log.sh` — battery/thermal/CPU CSV logger; `/etc/upstart/battery-log.conf` starts it at boot; output `/mnt/us/battery-log.csv`
 - `/mnt/us/koreader/patches/1-kindle-frontlight-sysfs.lua` + `2-kindle-{home,quick-settings,exit-reboot,boot-ready}.lua` + `kindle-quicksettings-impl.lua` (lazy Quick settings body)
-- `/mnt/us/koreader/settings.reader.lua`, `settings/gestures.lua`
+- `/mnt/us/koreader/settings.reader.lua` — includes `plugins_disabled` for 10 unused stock plugins (`calibre cloudstorage exporter hello japanese newsdownloader opds qrclipboard vocabbuilder wallabag`); `settings/gestures.lua`
 - `/mnt/us/koreader/frontend/ui/elements/{filemanager,reader}_menu_order.lua`
   — `"terminal"` added (optional/legacy from kTerm experiments)
 - `/mnt/us/KinAMP/KinAMP` — Bluetooth button patch
@@ -66,10 +69,14 @@ User store (`/mnt/us`, always writable):
 
 | File | Backup |
 |---|---|
-| `/mnt/us/koreader/koreader.sh` | `/mnt/us/koreader/koreader.sh.bak-fastboot`; `/mnt/us/koreader/koreader.sh.bak-before-stored-fix`; `/mnt/us/backups/pre-boot-storm/koreader.sh` |
-| `/etc/upstart/appmgrd.conf` | `/mnt/us/backups/pre-boot-storm/appmgrd.conf` |
-| `/etc/upstart/koreader.conf` (latest) | `/mnt/us/backups/pre-boot-storm/koreader.conf`; `/mnt/us/backups/koreader.conf.pre-port22`; repo `device/` |
-| `/etc/upstart/koreader-early-stop.conf` | New file (no stock counterpart); delete to remove the early-stop job |
+| `/mnt/us/koreader/koreader.sh` | `/mnt/us/koreader/koreader.sh.bak-fastboot`; `/mnt/us/koreader/koreader.sh.bak-before-stored-fix`; `/mnt/us/backups/pre-boot-storm/koreader.sh`; `/mnt/us/backups/pre-review-fixes/koreader.sh` |
+| `/mnt/us/koreader/plugins/kinamp.koplugin/main.lua` | `/mnt/us/backups/pre-review-fixes/kinamp-main.lua` |
+| `/mnt/us/koreader/bin/lipc-wait-event` | New file (no stock counterpart); delete to remove the shim and revert to stock helper |
+| `/mnt/us/koreader/settings.reader.lua` | `/mnt/us/backups/pre-review-fixes/settings.reader.lua`; `/var/local/koreader-ux-backup/settings.reader.lua`, `settings.reader.lua.bak` |
+| `/etc/upstart/appmgrd.conf` | `/mnt/us/backups/pre-boot-storm/appmgrd.conf`; `/mnt/us/backups/pre-review-fixes/appmgrd.conf` |
+| `/etc/upstart/koreader.conf` (latest) | `/mnt/us/backups/pre-boot-storm/koreader.conf`; `/mnt/us/backups/pre-review-fixes/koreader.conf`; `/mnt/us/backups/koreader.conf.pre-port22`; repo `device/` |
+| `/etc/upstart/koreader-early-stop.conf` | New file (no stock counterpart); `/mnt/us/backups/pre-review-fixes/koreader-early-stop.conf`; delete to remove the early-stop job |
+| `/etc/upstart/filesystems_userstore.conf` | Unmodified stock copy; temporary profiling copy backed up in `/mnt/us/backups/pre-review-fixes/filesystems_userstore.conf` (md5 `577976b5f57efe60208c624dd284917b`) |
 | `/mnt/us/browser112/browser112.sh`, `/etc/upstart/koreader.conf`, `/etc/upstart/bootguard.conf` | `/mnt/us/backups/pre-waveform-lifecycle/{browser112.sh,koreader.conf,bootguard.conf}` |
 | Boot-timing files: `userstore_common_utils`, `koreader.conf`, `zram_setup.conf`, `browser112.sh`, `chrome112.sh`, `waveform_profile.sh`, `koreader.sh`, old `2-kindle-frontlight-sysfs.lua` (now `1-kindle-frontlight-sysfs.lua`) | `/mnt/us/backups/pre-boot-timing/` |
 | Early frontlight patch / launch cleanup / lazy Quick settings | `/mnt/us/backups/pre-early-patch/`, `/mnt/us/backups/pre-lazy-patch/` |
@@ -147,7 +154,26 @@ cp -a /var/local/koreader-ux-backup/patches/. /mnt/us/koreader/patches/   # or r
 cp /mnt/us/koreader/koreader.sh.bak-fastboot /mnt/us/koreader/koreader.sh
 cp /var/local/koreader-ux-backup/settings.reader.lua /mnt/us/koreader/settings.reader.lua
 cp /var/local/koreader-ux-backup/gestures.lua /mnt/us/koreader/settings/gestures.lua
+# Or use the pre-review-fixes copies (device-specific settings):
+# cp /mnt/us/backups/pre-review-fixes/settings.reader.lua /mnt/us/koreader/settings.reader.lua
+# cp /mnt/us/backups/pre-review-fixes/koreader.sh /mnt/us/koreader/koreader.sh
+# cp /mnt/us/backups/pre-review-fixes/koreader.conf /etc/upstart/koreader.conf
+# cp /mnt/us/backups/pre-review-fixes/koreader-early-stop.conf /etc/upstart/koreader-early-stop.conf
+# cp /mnt/us/backups/pre-review-fixes/appmgrd.conf /etc/upstart/appmgrd.conf
+# cp /mnt/us/backups/pre-review-fixes/kinamp-main.lua /mnt/us/koreader/plugins/kinamp.koplugin/main.lua
 ```
+
+To re-enable only the trimmed stock plugins, edit `plugins_disabled` in
+`/mnt/us/koreader/settings.reader.lua` (remove the entry or set it false) and
+restart KOReader. To force appmgrd to re-seed mesquite, delete
+`/var/local/mesquite/.koreader-seeded` and reboot.
+
+**KOReader updates with bind mounts:** do not rely on an in-app OTA update to
+replace bind-mounted directories while KOReader is running. Update between
+boots/off-device and reboot; the new git-rev selects/builds a fresh
+`/var/local/koreader-hot-<rev>` cache. Old `koreader-hot-*` dirs can be
+removed. If you edit `libs/` or `common/` without changing git-rev, delete the
+matching cache dir or rebuild with `sh /mnt/us/koreader/hot-cache-libs.sh`.
 
 (Check backup directory contents first; some backups may be pre-edit vs
 post-edit iterations.)

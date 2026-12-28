@@ -9,11 +9,19 @@
 
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local UIManager = require("ui/uimanager")
-local Dispatcher = require("dispatcher")
-local KinAMPPlayer = require("kinamp_player")
-local Backend = require("kinamp_backend")
 local logger = require("logger")
 local _ = require("gettext")
+
+-- Lazy-load the player/backend (and Dispatcher at registration time) so an
+-- unused KinAMP install does not compile the player widget stack during boot.
+local function getBackend()
+    local ok, Backend = pcall(require, "kinamp_backend")
+    if not ok then
+        logger.err("KinAMP: failed to load backend:", Backend)
+        return nil
+    end
+    return Backend
+end
 
 local KinAMP = WidgetContainer:extend{
     name = "kinamp",
@@ -22,6 +30,7 @@ local KinAMP = WidgetContainer:extend{
 -- A Dispatcher action rather than a hardcoded gesture, so it can be bound to
 -- whatever the user prefers in Gesture Manager.
 function KinAMP:onDispatcherRegisterActions()
+    local Dispatcher = require("dispatcher")
     Dispatcher:registerAction("kinamp_show_player",
         { category = "none", event = "ShowKinAMPPlayer", title = _("KinAMP: show player"), general = true })
 end
@@ -45,6 +54,13 @@ function KinAMP:onShowKinAMPPlayer()
         self.player = nil
         return true -- the gesture acts as a toggle
     end
+    local ok, KinAMPPlayer = pcall(require, "kinamp_player")
+    if not ok then
+        logger.err("KinAMP: failed to load player:", KinAMPPlayer)
+        local InfoMessage = require("ui/widget/infomessage")
+        UIManager:show(InfoMessage:new{ text = _("KinAMP player failed to load. Check crash.log.") })
+        return true
+    end
     self.player = KinAMPPlayer:new{}
     UIManager:show(self.player)
     return true
@@ -62,6 +78,8 @@ end
 -- resident GStreamer with nobody left to command it, against a couple of
 -- seconds to cold-start the next one.
 function KinAMP:quitIdlePlayer()
+    local Backend = getBackend()
+    if not Backend then return end
     local status = Backend.get_status()
     if not status then return end
     if status.is_playing then
@@ -77,7 +95,8 @@ end
 -- whoever is playing. KinAMP-minimal raises it for its own lifetime and lowers
 -- it on exit, and that's the process that outlives us here.
 function KinAMP:closeBluetooth()
-    pcall(function() require("kinamp_bt").close() end)
+    local BT = package.loaded["kinamp_bt"]
+    if BT then pcall(function() BT.close() end) end
 end
 
 function KinAMP:leaving()

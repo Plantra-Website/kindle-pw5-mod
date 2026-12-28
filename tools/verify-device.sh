@@ -129,18 +129,46 @@ esac
 last_wf_log=$(grep 'waveform: loaded' /mnt/us/koreader-boot.log 2>/dev/null | tail -1)
 info "last boot-log waveform line: ${last_wf_log:-none}"
 
+echo "== input / LIPC / boot trim =="
+cur=$(grep -n 'Current time:' /mnt/us/koreader/crash.log 2>/dev/null | tail -1 | cut -d: -f1)
+if [ -n "$cur" ]; then
+  ep=$(awk -v s="$cur" 'NR > s && /Polling for input events returned an error: 32/{c++} END{print c+0}' /mnt/us/koreader/crash.log 2>/dev/null)
+  if [ "$ep" = "0" ]; then pass "no EPIPE input busy-loop warnings since last boot"; else fail "EPIPE input warnings since last boot: $ep"; fi
+else
+  fail "crash.log missing Current time boot marker"
+fi
+if [ -f /var/tmp/lipc-wait-event.log ] && grep -q 'waited=' /var/tmp/lipc-wait-event.log 2>/dev/null; then
+  pass "LIPC wait shim ran ($(tail -1 /var/tmp/lipc-wait-event.log 2>/dev/null))"
+else
+  fail "LIPC wait shim log missing"
+fi
+fw=$(head -1 /etc/prettyversion.txt 2>/dev/null)
+seeded=$(cat /var/local/mesquite/.koreader-seeded 2>/dev/null)
+if [ -n "$fw" ] && [ "$seeded" = "$fw" ] && [ -f /var/local/mesquite/start.sh ] && [ -f /var/local/mesquite/store/config.xml ] && [ -f /var/local/mesquite/store/store.js ]; then
+  pass "mesquite seed marker/key files valid"
+else
+  fail "mesquite seed marker/key files invalid (fw=${fw:-?}, seeded=${seeded:-missing})"
+fi
+missing_plugins=""
+for p in calibre cloudstorage exporter hello japanese newsdownloader opds qrclipboard vocabbuilder wallabag; do
+  grep -q "\[\"$p\"\] = true" /mnt/us/koreader/settings.reader.lua 2>/dev/null || missing_plugins="$missing_plugins $p"
+done
+if [ -z "$missing_plugins" ]; then pass "trimmed stock plugins disabled"; else fail "plugins not disabled:$missing_plugins"; fi
+
 echo "== MD5s =="
 md5_file /usr/bin/powerd f9dbdfc482afc5acc9541ed1ec05b2da
 md5_file /usr/bin/audiomgrd 3255f775a1c65a9b1f9e151a81d1a3b0
 md5_file /usr/lib/libbluetooth.so 54bc2242507b184920c31b714af77e74
 md5_file /mnt/us/KinAMP/KinAMP f4b815242d3765537d020550dd70ffcb
-md5_file /mnt/us/koreader/koreader.sh a4ee689d2311bd1d534c82275e5ed31d
+md5_file /mnt/us/koreader/koreader.sh af4febae25f52e5891e4553cf89b5350
+md5_file /mnt/us/koreader/bin/lipc-wait-event 9d8b3ebbc0be06d9cca6fc119c634ef1
 md5_file /mnt/us/koreader/hot-cache-libs.sh 2d1a2d998238b82ed229133914fa3f01
 md5_file /mnt/us/koreader/patches/1-kindle-frontlight-sysfs.lua 2fe2796d4d0c1a1fb7ac5da336ed5b5a
 md5_file /mnt/us/koreader/patches/2-kindle-boot-ready.lua d7d2170fdce340bd66cfee3190c41c64
 md5_file /mnt/us/koreader/patches/2-kindle-home.lua fcee92e1378284fd013853d4dafca82f
 md5_file /mnt/us/koreader/patches/2-kindle-quick-settings.lua 97fed237f12c0a44899b2a1d8e57f799
 md5_file /mnt/us/koreader/patches/kindle-quicksettings-impl.lua 00266e3542ec6e9399b9e03b064a7f88
+md5_file /mnt/us/koreader/plugins/kinamp.koplugin/main.lua b328cf3091fd1bebac1313d930940b69
 md5_file /mnt/us/browser112/eink_tune.so a2aaefed8031405774d21b05c65d638d
 md5_file /mnt/us/browser112/chrome112.sh 2471b0d0221ce925fd6b762576fcf243
 md5_file /mnt/us/browser112/browser112.sh 22ab3d8794b2cb8548eb7b06ffe34091
@@ -148,9 +176,9 @@ md5_file /mnt/us/browser112/waveform_profile.sh 7755c6f9d07958fd435ed64344e63cbf
 md5_file /mnt/us/browser112/400_B158_browser.bin.gz 4ce3349d74cdfec68896a662bacef844
 md5_file /mnt/us/browser112/400_B158_koreader.bin.gz 357285fbf7a01c13a33e545c7db7de2a
 md5_file /mnt/us/browser112/400_B158_stock.bin.gz 9d31c37a4cf7bb355f497b0a480fddf3
-md5_file /etc/upstart/koreader.conf e49abd450311b942fa443a576fcf2d84
-md5_file /etc/upstart/koreader-early-stop.conf 90bffb3cdb11b4a31769dc5864357323
-md5_file /etc/upstart/appmgrd.conf b64725b41c66de1683e7be5aa29a7d55
+md5_file /etc/upstart/koreader.conf 40c4f49171a9edbdd70c3b981a548295
+md5_file /etc/upstart/koreader-early-stop.conf 963a7ca808c113bebf18373c70327881
+md5_file /etc/upstart/appmgrd.conf 63745c6de6794be4a03d05ab7ff35db7
 md5_file /etc/upstart/x.conf b153c2b52fb93bbabc61e32845d98d04
 md5_file /etc/upstart/bootguard.conf a4a09273ef38e6f01f15e4ef15d7d5bc
 md5_file /etc/upstart/system.conf c3fc7c04b68c3e8bf53044cd45c88c95

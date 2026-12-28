@@ -21,9 +21,9 @@ it records every non-obvious device change, exact offset, verified behavior and
 dead end on a jailbroken Kindle PW5 so nobody has to rediscover them. It does
 not contain Amazon firmware, the jailbreak, credentials or books.
 
-- **Boot / access:** boots straight into KOReader in ~20–21 s (actual UI shown
-  + 1 s settle; 2026-12-28) with no Amazon home or X server; root SSH is
-  available early on TCP 22.
+- **Boot / access:** boots straight into KOReader in ~19–20 s (actual UI shown
+  + 1 s settle; last clean boot 19.2 s on 2026-12-28) with no Amazon home or X
+  server; root SSH is available early on TCP 22.
 - **KOReader UX:** History is Home, Quick settings opens from the top-right
   corner, frontlight uses sysfs, and Exit → Power off/Reboot works.
 - **On-demand X / KinAMP:** KinAMP and Chromium run on X only while open,
@@ -83,13 +83,13 @@ KOReader, on-demand X only for KinAMP/Chromium, Bluetooth daemons stay alive.
 Several patches exist specifically because the Amazon framework and its LIPC
 sources are stopped — do not remove them without understanding those effects.
 
-## 0.4 Implemented and verified (reference, as of 2026-12-27)
+## 0.4 Implemented and verified (reference, as of 2026-12-28)
 
 | Area | What is on the device | Where documented |
 |---|---|---|
-| Fast boot / splash | `/etc/upstart/splash` stubs suppress the boot splash bar only; `x.conf` is `start on manual_x`; jobman disabled; motd empty; boot-timing optimizations and measured timeline in section 1.5 (early frontlight patch removes powerd LIPC wait; userstore bind + `/var/local/koreader-hot-<git-rev>` libs/common cache; lazy Home/Quick settings; appmgrd mesquite reseed skipped; early-stop job for heavy non-UI stock children) | `docs/01-fast-boot-and-ssh.md`, `device/etc/upstart/*` |
-| Early hook / RAM saver / SSH / boot fallback | `/etc/upstart/koreader.conf`: bind mounts from `/mnt/base-us/koreader` + `/var/local/koreader-hot-<git-rev>` for `libs/common` (built by `hot-cache-libs.sh`), background iptables re-check loop (TCP 22 + UDP 8134) until UI-ready, dropbear keep-alive loop, early non-UI bloat stop; `/etc/upstart/koreader-early-stop.conf` stops late-starting heavy lab126 children with `--no-wait` (skips stock mode); `/etc/upstart/appmgrd.conf` skips the per-boot mesquite reseed; normal mode preflights KOReader files, loads scoped waveform, launches KOReader (`KOREADER_FASTBOOT=1`, `nice -n -20`, `ionice -c 1 -n 0`) under a ready watchdog, and starts the RAM saver only after `/var/tmp/koreader_ready` (actual full-screen UI shown + 1 s); missing files or startup failure time out to `resume_stock_inplace` (stock X in the same boot, no reboot); post-ready exit/crash triggers one-shot `/mnt/us/boot-stock` reboot to stock UI; `/mnt/us/disable-mods` persistent stock; optional Jobman hand-off; `bootguard.conf` fallback if hook never runs | `docs/01-fast-boot-and-ssh.md`, `docs/11-memory-and-swap.md`, `docs/14-recovery-and-rollback.md` |
-| KOReader UX | History = Home (lazy Home patch; no eager ReaderUI at boot), lazy-loaded Kindle-like Quick settings (with pcall fallback), early sysfs frontlight, Exit → Power off (FBInk clear) / Reboot patches; `auto_suspend_timeout_seconds = 600`, `screensaver_type = "readingprogress"` | `docs/02-koreader-ux.md`, `docs/03-frontlight-poweroff.md`, `device/mnt/us/koreader/patches/` |
+| Fast boot / splash | `/etc/upstart/splash` stubs suppress the boot splash bar only; `x.conf` is `start on manual_x`; jobman disabled; motd empty; boot-timing optimizations and measured timeline in section 1.5 (early frontlight patch removes powerd LIPC wait; userstore bind + `/var/local/koreader-hot-<git-rev>` libs/common cache; lazy Home/Quick settings/KinAMP; 10 unused stock plugins disabled; appmgrd mesquite reseed skipped behind a firmware-keyed seed marker; early-stop job for heavy non-UI stock children; `bin/lipc-wait-event` shim fixes the early LIPC/EPIPE race) | `docs/01-fast-boot-and-ssh.md`, `device/etc/upstart/*`, `device/mnt/us/koreader/bin/` |
+| Early hook / RAM saver / SSH / boot fallback | `/etc/upstart/koreader.conf`: bind mounts from `/mnt/base-us/koreader` + `/var/local/koreader-hot-<git-rev>` for `libs/common` (built by `hot-cache-libs.sh`), background iptables re-check loop with 0.5/1/2/4 s backoff (TCP 22 + UDP 8134), dropbear keep-alive loop, full early-stop list stopped with `--no-wait`; `/etc/upstart/koreader-early-stop.conf` stops late-starting heavy lab126 children (skips stock mode); `/etc/upstart/appmgrd.conf` skips the per-boot mesquite reseed when the firmware-keyed seed marker/key files are healthy; normal mode preflights KOReader files, loads scoped waveform, launches KOReader (`KOREADER_FASTBOOT=1`, `nice -n -20`, `ionice -c 1 -n 0`, `bin/` added to PATH for `lipc-wait-event` shim) under a ready watchdog, and starts the RAM saver only after `/var/tmp/koreader_ready` (actual full-screen UI shown + 1 s); missing files or startup failure time out to `resume_stock_inplace`, which restores the full early-stop list before stock X in the same boot (no reboot); post-ready exit/crash triggers one-shot `/mnt/us/boot-stock` reboot to stock UI; `/mnt/us/disable-mods` persistent stock; optional Jobman hand-off; `bootguard.conf` fallback if hook never runs | `docs/01-fast-boot-and-ssh.md`, `docs/11-memory-and-swap.md`, `docs/14-recovery-and-rollback.md` |
+| KOReader UX | History = Home (lazy Home patch; no eager ReaderUI at boot), lazy-loaded Kindle-like Quick settings (with pcall fallback), lazy KinAMP player/backend, early sysfs frontlight, Exit → Power off (FBInk clear) / Reboot patches; 10 unused stock plugins disabled; `auto_suspend_timeout_seconds = 600`, `screensaver_type = "readingprogress"` | `docs/02-koreader-ux.md`, `docs/03-frontlight-poweroff.md`, `device/mnt/us/koreader/patches/`, `device/mnt/us/koreader/plugins/kinamp.koplugin/main.lua` |
 | Sleep / auto-suspend | `/usr/bin/powerd` patched at `0x14888` (`mov r0,#1; bx lr`) to skip the `pbisplash` framework check. Manual Exit → Sleep and auto-suspend both work; short power press wakes with frontlight/Wi-Fi/BT intact | `docs/10-sleep-and-powerd.md` |
 | Battery / thermal logging + CPU | `/mnt/us/battery-log.sh` + `/etc/upstart/battery-log.conf` log battery/thermal/CPU CSV every 300 s (`/mnt/us/battery-log.csv`); CPU governor benchmark recorded in docs/10 (boot stays `performance` pending unplugged drain test) | `docs/10-sleep-and-powerd.md` section 10.5 |
 | Memory / swap | `/dev/zram0` 512 MiB compressed RAM swap (`lzo`), swappiness 60, no disk swap; single owner `/etc/upstart/zram_setup.conf` creates it when absent | `docs/11-memory-and-swap.md` |
@@ -164,19 +164,25 @@ Bluetooth stock backups are under `/var/local/koreader-ux-backup/`
     present; after editing those dirs (or updating KOReader) rebuild with
     `sh /mnt/us/koreader/hot-cache-libs.sh` (or remove the cache dir) and
     reboot. The hook falls back to `/mnt/us` if the matching cache is absent.
+    Because pure-Lua dirs (`frontend ffi plugins resources fonts l10n`) and
+    `libs/common` are bind-mounted over `/mnt/us/koreader/...`, an in-app
+    KOReader OTA update cannot reliably replace them while mounted: update
+    between boots/off-device and reboot afterwards (new git-rev selects a fresh
+    `/var/local/koreader-hot-*` cache; old cache dirs can be deleted).
 11. **SSH is on default port 22 now.** The firewall's INPUT policy is `DROP`, so
     `koreader.conf` must open the same TCP port it passes to `dropbear -p`
     (currently `22`). Older revisions used `3344`; the archived legacy boot
     trace and investigation log still mention that historical port.
 12. **Boot fallback flags:** missing/failed KOReader startup resumes stock X in
-    the same boot (logs `resume_stock_inplace`; no reboot). `/mnt/us/boot-stock`
-    is one-shot (removed on the stock boot) and is used for post-ready
-    crash/exit or manual stock boot; `/mnt/us/disable-mods` is persistent until
-    removed; both are visible over USB. Stock mode starts X with stock refresh
-    behavior and keeps SSH alive; the UI is white/blank for roughly 1–2 minutes
-    until `KPPMainApp` maps. Optional Jobman is deferred to/handed off if
-    installed; it is not bundled. See `docs/01-fast-boot-and-ssh.md` section
-    1.3.1.
+    the same boot (logs `resume_stock_inplace`; no reboot) and restores the
+    full early-stop job list (`EARLY_STOPPED_JOBS`, kept in sync with
+    `koreader-early-stop.conf`). `/mnt/us/boot-stock` is one-shot (removed on
+    the stock boot) and is used for post-ready crash/exit or manual stock
+    boot; `/mnt/us/disable-mods` is persistent until removed; both are visible
+    over USB. Stock mode starts X with stock refresh behavior and keeps SSH
+    alive; the UI is white/blank for roughly 1–2 minutes until `KPPMainApp`
+    maps. Optional Jobman is deferred to/handed off if installed; it is not
+    bundled. See `docs/01-fast-boot-and-ssh.md` section 1.3.1.
 13. **Browser video ghosting vs panel cleanup:** active A2 video has inherent
     moving-edge ghosting; idle/union full-panel GC16 `umode=1` clears paused
     frames/tab-bar residue, but periodic full-panel GC16 during active video is

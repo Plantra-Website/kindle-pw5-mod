@@ -19,6 +19,9 @@ PROC_FIVEWAY="/proc/fiveway"
 
 # KOReader's working directory
 export KOREADER_DIR="/mnt/us/koreader"
+# Prefer the LIPC-waiting shim for KOReader's fake input event generator; stock
+# dbus/lipcd/powerd may not be ready yet when KOReader starts early in boot.
+export PATH="${KOREADER_DIR}/bin:${PATH}"
 
 # NOTE: Same vfat+fuse shenanigans needed for FBInk, before we source libko...
 cp -pf "${KOREADER_DIR}/fbink" /var/tmp/fbink
@@ -275,10 +278,13 @@ if [ "${STOP_FRAMEWORK}" = "no" ] && [ "${INIT_TYPE}" = "upstart" ]; then
         fi
 
         # Murder a few services to reclaim some RAM...
-        # [boot-time patch] Stop asynchronously so boot does not block on
-        # upstart; koreader-early-stop.conf catches children that lab126 starts
-        # after this point.
-        ( for job in ${TOGGLED_SERVICES}; do /sbin/stop --no-wait "${job}" >/dev/null 2>&1; done ) &
+        # [boot-time patch] In fastboot mode the upstart hook already stopped
+        # the full early-stop list asynchronously; skip the duplicate initctl
+        # calls here. Otherwise stop async and let koreader-early-stop.conf
+        # catch children that lab126 starts after this point.
+        if [ "${KOREADER_FASTBOOT}" != "1" ]; then
+            ( for job in ${TOGGLED_SERVICES}; do /sbin/stop --no-wait "${job}" >/dev/null 2>&1; done ) &
+        fi
     fi
 fi
 

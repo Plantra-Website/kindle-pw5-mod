@@ -192,6 +192,18 @@ return {
     ["panel_zoom_fallback_to_text_selection"] = {
         ["pdf"] = true,
     },
+    ["plugins_disabled"] = {
+        ["calibre"] = true,
+        ["cloudstorage"] = true,
+        ["exporter"] = true,
+        ["hello"] = true,
+        ["japanese"] = true,
+        ["newsdownloader"] = true,
+        ["opds"] = true,
+        ["qrclipboard"] = true,
+        ["vocabbuilder"] = true,
+        ["wallabag"] = true,
+    },
     ["profiles_autoexec"] = {},
     ["provider"] = {},
     ["quickstart_shown_version"] = 202411000227,

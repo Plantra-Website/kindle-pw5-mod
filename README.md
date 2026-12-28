@@ -21,8 +21,9 @@ material, not required reading.
 
 **What it does now:**
 
-- Boots straight into KOReader in ~20–21 s (actual UI shown + 1 s settle, as of 2026-12-28) with no Amazon home or X server.
+- Boots straight into KOReader in ~19–20 s (actual UI shown + 1 s settle; last clean boot 19.2 s, as of 2026-12-28) with no Amazon home or X server.
 - Builds and loads a fast userstore path: pure-Lua/data bind mounts from `/mnt/base-us` plus a git-rev–keyed `/var/local` ext3 cache for `libs/common`.
+- Trims boot contention and KOReader startup: lazy Quick settings/Home/KinAMP loading, 10 unused stock plugins disabled, appmgrd mesquite reseed skipped with a firmware-keyed seed marker, backoff SSH iptables re-checks, and an early-boot LIPC wait shim that prevents an EPIPE/input busy loop.
 - Brings up root SSH on port 22 very early during boot.
 - Gives KOReader a Kindle-like Home/History screen, Quick settings shade, sysfs
   frontlight and working Exit → Power off/Reboot.
@@ -141,7 +142,7 @@ navidrome/                             custom Navidrome modules + modified KinAM
 device/                                exact copies of edited files pulled from the Kindle
   etc/upstart/                         koreader.conf, x.conf, system_setup_after_shpm.conf, ...
   etc/profile
-  mnt/us/koreader/koreader.sh(+bak), patches/, settings.reader.lua, settings/gestures.lua,
+  mnt/us/koreader/koreader.sh(+bak), bin/lipc-wait-event, patches/, settings.reader.lua, settings/gestures.lua,
                  frontend/ui/elements/{filemanager,reader}_menu_order.lua
   mnt/us/KinAMP/bt_menu.lua, bt_menu.sh, startkinamp.sh
   mnt/us/koreader/plugins/kinamp.koplugin/  modified plugin files for Navidrome

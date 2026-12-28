@@ -1,0 +1,16 @@
+#!/bin/sh
+# KOReader's fake input event generator spawns lipc-wait-event very early in
+# boot (~11 s), often before stock dbus/lipcd/powerd are ready. The real helper
+# then exits immediately ("Could not open LIPC"), the fake generator dies, and
+# KOReader busy-loops on EPIPE (high CPU plus unbounded crash.log growth).
+# Wait briefly for the LIPC path to answer, then run the real helper.
+i=0
+while [ $i -lt 50 ]; do
+    if [ -S /var/run/dbus/system_bus_socket ]; then
+        timeout 1 /usr/bin/lipc-probe com.lab126.powerd >/dev/null 2>&1 && break
+    fi
+    i=$((i+1))
+    usleep 200000
+done
+echo "$(date '+%Y-%m-%d %H:%M:%S') waited=${i} args=$*" >> /var/tmp/lipc-wait-event.log 2>/dev/null
+exec /usr/bin/lipc-wait-event "$@"

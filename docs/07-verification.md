@@ -33,10 +33,21 @@ and rollback procedures are in `docs/14-recovery-and-rollback.md` sections
       Normal installs should keep stock read-only rootfs and use `mntroot rw`.
 - [x] Login output is clean (no NOTICE/ERROR banner; `wc -c /etc/motd` == 0).
 - [x] After reboot: `reader.lua` Lua init starts ~11 s uptime; plugins finish
-      ~18.5–19.5 s; `/var/tmp/koreader_ready` writes ~20–21 s after the first
-      full-screen UI is shown + 1 s settle (actual UI-ready marker; varies
-      ~±1–2 s with stock boot contention); no `Xorg`/`awesome`, `powerd`
-      running.
+      ~17.5–19 s; `/var/tmp/koreader_ready` writes ~19–20 s after the first
+      full-screen UI is shown + 1 s settle (last clean boot 19.2 s; actual
+      UI-ready marker; varies ~±1–2 s with stock boot contention); no
+      `Xorg`/`awesome`, `powerd` running.
+- [x] No EPIPE input busy loop: after the last `Current time` entry in
+      `/mnt/us/koreader/crash.log` there are no `Broken pipe` warnings; the
+      fake event generator child (`reader.lua`) and `/usr/bin/lipc-wait-event`
+      are running, and `/var/tmp/lipc-wait-event.log` shows the shim waited
+      for LIPC (typically 5–20 × 200 ms) before exec'ing the real helper.
+- [x] Ten unused stock plugins are disabled in `settings.reader.lua`
+      (`calibre cloudstorage exporter hello japanese newsdownloader opds
+      qrclipboard vocabbuilder wallabag`); re-enable per-plugin if needed.
+- [x] Mesquite seed marker `/var/local/mesquite/.koreader-seeded` matches the
+      first line of `/etc/prettyversion.txt` and key files exist, so appmgrd
+      skips the per-boot overlay copy.
       Original snapshot `MemAvailable` ≈ 223 MB; current 2026-12-27 idle check
       (KOReader running, no X) measured ~351 MB available (varies with state).
 - [x] `jobman` recovery prompt/log gone.
