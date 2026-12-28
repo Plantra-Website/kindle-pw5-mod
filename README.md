@@ -1,4 +1,7 @@
-# Kindle PW5 (malbec, FW 5.17.1.0.3) fast-boot + KOReader + KinAMP + stereo Bluetooth
+# Kindle Paperwhite 5 (PW5) modding notes
+
+FW 5.17.1.0.3 (`malbec`) · fast-boot KOReader · KinAMP + stereo Bluetooth ·
+Navidrome streaming · Chromium 112 browser · e-ink tuning
 
 Notes, configs and binary patch recipes from turning a jailbroken Kindle Paperwhite 5
 into a fast-booting KOReader e-reader and music player with on-demand X
