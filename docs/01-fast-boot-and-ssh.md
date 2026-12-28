@@ -7,7 +7,7 @@
 ## In this document
 - **1.1** Goal and what changes — read this first
 - **1.2** Boot chain changes — splash, X trigger, jobman/setup chain
-- **1.3** Early KOReader hook, RAM saver and SSH — boot hook, fastboot patch, SSH cleanup, motd
+- **1.3** Early KOReader hook, RAM saver and SSH — boot hook, watchdog/stock fallback, fastboot patch, SSH cleanup, motd
 - **1.4** Reference — verified results and gotchas
 
 ## 1.1 Goal and what changes
@@ -142,6 +142,40 @@ Key points:
   `btmanagerd`, `acsbtfd`, `wmt_service`, `audiomgrd` stay alive.
 - `/mnt/us/koreader/koreader.sh` runs in the foreground (the task blocks until
   KOReader exits).
+
+#### 1.3.1.1 Boot coordinator, watchdog and stock fallback
+
+The hook uses a one-shot stock fallback so a failed KOReader start never leaves a
+dead UI:
+
+- Normal boot clears stale markers, starts KOReader in the background under a
+  60 s ready watchdog, and logs to `/mnt/us/koreader-boot.log`.
+- `patches/2-kindle-boot-ready.lua` writes `/var/tmp/koreader_ready` 5 s after
+  the UI loop starts.
+- If KOReader exits/crashes/startup times out without `/var/tmp/koreader_shutdown`
+  (touched by `2-kindle-exit-reboot.lua` for intentional Reboot/Power off), the
+  hook touches `/mnt/us/boot-stock`, syncs and reboots.
+- On the next boot `stock_mode()` consumes `/mnt/us/boot-stock` (one-shot),
+  touches `/var/tmp/koreader_stock_mode`, skips stopping framework services and
+  KOReader, and starts X via `/sbin/start x` for the normal Amazon UI. The stock
+  chain then comes up normally; normal reboot returns to KOReader.
+- `/mnt/us/disable-mods` is a persistent equivalent (stays in stock mode until
+  removed via USB/SSH). Both flags live at the root of the USB-visible user
+  drive; stock mode keeps SSH on port 22.
+- `x.conf` unsets `LD_PRELOAD` (no `eink_tune`) when
+  `/var/tmp/koreader_stock_mode` exists so stock UI gets stock refresh.
+- Optional Jobman: if `/mnt/us/JOBMAN_RECOVERY` + `/mnt/us/jobman/jobman` exist,
+  the hook runs Jobman's recovery menu (honoring
+  `/var/tmp/JOBMAN_START_KOREADER`; otherwise resumes stock UI). If Jobman's own
+  upstart job is enabled, the hook defers to it. Jobman is not bundled.
+- `bootguard.conf` is a last-resort 30 s job: if the main hook never ran (e.g.
+  `/mnt/us` failed to mount), it starts stock X directly.
+
+Verified on device: normal boot; one-shot boot-stock -> stock UI -> reboot back
+to KOReader; killing reader.lua -> automatic stock fallback; missing
+`reader.lua` -> watchdog stock fallback; `disable-mods` persistent stock and
+removal back to normal boot. Interactive Reboot/Power off menu marker path was
+not exercised over SSH.
 
 ### 1.3.2 KOReader fastboot patch
 

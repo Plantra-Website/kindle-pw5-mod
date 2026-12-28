@@ -54,6 +54,14 @@ Third-party licenses and provenance (KinAMP GPL-3.0, KOReader AGPL-3.0,
 Chromium BSD-3-Clause, Amazon firmware exclusions) are documented in
 [`ATTRIBUTION.md`](ATTRIBUTION.md) and [`LICENSES/`](LICENSES/).
 
+## Safety and recovery
+
+- **Supported hardware/firmware only:** Kindle Paperwhite 5 (`malbec`/`juno`), FW `5.17.1.0.3`. Back up rootfs binaries and configs before editing; see `docs/14-recovery-and-rollback.md`.
+- **Automatic KOReader fallback:** the boot hook waits for a KOReader-ready marker; if KOReader fails to start or exits without an intentional Reboot/Power off marker, it writes a one-shot stock flag, reboots, and lets the normal Amazon UI boot. Both modes keep SSH on port 22.
+- **Recovery from a computer with no SSH:** mount the Kindle over USB and create an empty file `boot-stock` at the root of the user drive. On the next boot the flag is consumed and the device boots the stock UI once; a normal reboot returns to KOReader. Create `disable-mods` instead to stay in stock mode until the file is removed.
+- **Logs:** boot decisions and fallback reasons are appended to `/mnt/us/koreader-boot.log`.
+- **Jobman (optional):** if Jobman is installed/enabled, the hook defers to it or hands off `/mnt/us/JOBMAN_RECOVERY` to its recovery menu; Jobman is not bundled or required. Boot hardening is best-effort, not a warranty — see `docs/01-fast-boot-and-ssh.md` section 1.3.1 and `docs/14-recovery-and-rollback.md`.
+
 ## Technical reference
 
 ### Target device

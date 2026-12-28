@@ -106,6 +106,9 @@ env EINK_TUNE_IDLE_FULL=1
 env EINK_TUNE_IDLE_UMODE=1
 ```
 
+In stock fallback mode (`/var/tmp/koreader_stock_mode`), `x.conf` unsets
+`LD_PRELOAD` before starting X so the Amazon UI runs without `eink_tune` tuning.
+
 Behavior:
 
 1. **Constructor** opens `/dev/fb0` and sends `MXCFB_SET_UPDATE_FLAGS_MTK`

@@ -10,7 +10,7 @@
 - **7.3** KOReader UX — Home, Quick settings, frontlight, power/sleep
 - **7.4** KinAMP / X — on-demand X and Bluetooth picker
 - **7.5** Bluetooth stereo — mixer/PCM fields and listening tones
-- **7.6** Browser / e-ink — browser cleanup, waveform profiles, popup fix
+- **7.6** Browser / e-ink / boot fallback — cleanup, profiles, popup fix, watchdog flags
 - **7.7** Debug logs — where to look when something fails
 
 ## 7.1 How to use this checklist
@@ -100,6 +100,19 @@ ls -l /etc/upstart/*.disabled
       `400_B158_stock.bin.gz`) and reload-tested; production still uses stock
       waveform until boot/browser profile switching is wired.
 - [x] Original `/mnt/wfm` partition untouched; original waveform reload verified.
+- [x] Boot coordinator normal boot writes `normal boot` + `KOReader ready` to
+      `/mnt/us/koreader-boot.log`; `/var/tmp/koreader_ready` exists while
+      KOReader is running.
+- [x] One-shot `/mnt/us/boot-stock`: next boot enters stock UI (framework/
+      lab126_gui/X running, no reader.lua), consumes the flag, and a normal
+      reboot returns to KOReader.
+- [x] Killing `reader.lua` triggers automatic stock fallback/reboot with log
+      reason; missing `reader.lua` triggers the startup watchdog fallback.
+- [x] Persistent `/mnt/us/disable-mods` enters stock mode every boot; removing
+      it and rebooting restores KOReader.
+- [ ] Optional Jobman hand-off and interactive Reboot/Power off menu marker path
+      are implemented but not exercised in automated tests; verify on a device
+      with Jobman installed / from the UI.
 
 ## 7.7 Debug logs
 

@@ -20,7 +20,8 @@ Use this document before editing the device or when undoing a change: section 14
 Rootfs (`mntroot rw` needed):
 
 - `/etc/upstart/koreader.conf` — early hook, dropbear 22, iptables, RAM saver
-- `/etc/upstart/x.conf` — `start on manual_x`; `eink_tune` preload + cleanup env
+- `/etc/upstart/x.conf` — `start on manual_x`; `eink_tune` preload + cleanup env; unsets `LD_PRELOAD` in stock mode
+- `/etc/upstart/bootguard.conf` — last-resort stock-X fallback if `/mnt/us` hook never runs
 - `/etc/upstart/system_setup_after_shpm.conf` — added `start on started system_setup`
 - `/etc/upstart/jobman_recovery.conf` → `.disabled`
 - `/etc/upstart/koreader-ssh.conf` / `koreader-sshd.conf` → `.disabled`
@@ -37,7 +38,7 @@ Rootfs (`mntroot rw` needed):
 User store (`/mnt/us`, always writable):
 
 - `/mnt/us/koreader/koreader.sh` — skip pillow disable LIPC
-- `/mnt/us/koreader/patches/2-kindle-{home,quick-settings,frontlight-sysfs,exit-reboot}.lua`
+- `/mnt/us/koreader/patches/2-kindle-{home,quick-settings,frontlight-sysfs,exit-reboot,boot-ready}.lua`
 - `/mnt/us/koreader/settings.reader.lua`, `settings/gestures.lua`
 - `/mnt/us/koreader/frontend/ui/elements/{filemanager,reader}_menu_order.lua`
   — `"terminal"` added (optional/legacy from kTerm experiments)
@@ -48,13 +49,17 @@ User store (`/mnt/us`, always writable):
 - `/mnt/us/music/testing/test_{left,right}_channel.wav` — test tones
 - `/mnt/us/documents/KOReader.sh.sdr`, `kTerm.sdr` moved to backup (history
   cleanup); `history.lua` trimmed
+- `/mnt/us/boot-stock` — temporary one-shot fallback flag (auto-removed)
+- `/mnt/us/disable-mods` — optional persistent stock-mode flag (not present normally)
+- `/mnt/us/koreader-boot.log` — boot/fallback decisions
 
 ## 14.3 Backups on device
 
 | File | Backup |
 |---|---|
 | `/mnt/us/koreader/koreader.sh` | `/mnt/us/koreader/koreader.sh.bak-fastboot` |
-| `/mnt/us/koreader/patches/*` | `/var/local/koreader-ux-backup/patches/` |
+| `/mnt/us/koreader/patches/*` | `/var/local/koreader-ux-backup/patches/`; pre-boot-hardening copies for `exit-reboot` in `/mnt/us/backups/pre-boot-hardening/` |
+| `/etc/upstart/koreader.conf`, `/etc/upstart/x.conf` | `/mnt/us/backups/pre-boot-hardening/{koreader.conf,x.conf}`; repo `device/` tree |
 | `/mnt/us/koreader/settings.reader.lua` | `/var/local/koreader-ux-backup/settings.reader.lua`, `settings.reader.lua.bak` |
 | `/mnt/us/koreader/settings/gestures.lua` | `/var/local/koreader-ux-backup/settings/`, `/var/local/koreader-ux-backup/gestures/` |
 | `/mnt/us/koreader/history.lua` | `/var/local/koreader-ux-backup/history.lua` |
@@ -162,6 +167,20 @@ cp /mnt/us/documents/kinamp.sh.bak /mnt/us/documents/kinamp.sh
 
 Around X/KinAMP sessions Wi-Fi can drop for 20–60 s. Retry port 22 with
 `nc -w1 -G1 <kindle-ip> 22`; `ping` often loses packets even when SSH works.
+
+### 14.4.8 Force stock UI / disable mods (USB recovery)
+
+From a computer with no SSH, mount the Kindle drive and create an empty file at
+the root of the user store (`/mnt/us`):
+
+- `boot-stock` — next boot boots the stock Amazon UI once, removes the flag,
+  and a normal reboot returns to KOReader. SSH remains available on the stock
+  boot too.
+- `disable-mods` — stays in stock UI mode every boot until the file is removed.
+
+Boot decisions and fallback reasons are in `/mnt/us/koreader-boot.log`. If
+Jobman is installed/enabled, the hook defers to it or hands off
+`/mnt/us/JOBMAN_RECOVERY` to Jobman's recovery menu.
 
 ## 14.5 Notes
 

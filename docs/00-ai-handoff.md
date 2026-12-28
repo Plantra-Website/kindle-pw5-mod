@@ -37,8 +37,11 @@ not contain Amazon firmware, the jailbreak, credentials or books.
   `eink_tune` cleanup; optimized waveform profiles for browser and KOReader are
   generated and reload-tested, with production still on the stock waveform until
   lifecycle wiring is completed.
-- **Safety / recovery:** rootfs edits need `mntroot rw` + backups + `sync`; all
-  patches, backups and restore commands are documented.
+- **Safety / recovery:** rootfs edits need `mntroot rw` + backups + `sync`; a
+  KOReader ready-marker watchdog falls back to stock UI via one-shot
+  `/mnt/us/boot-stock` (or persistent `/mnt/us/disable-mods`), with boot log at
+  `/mnt/us/koreader-boot.log`; all patches, backups and restore commands are
+  documented.
 
 ## 0.2 For AI agents / maintainers
 
@@ -80,7 +83,7 @@ sources are stopped — do not remove them without understanding those effects.
 | Area | What is on the device | Where documented |
 |---|---|---|
 | Fast boot / splash | `/etc/upstart/splash` stubs suppress the boot splash bar only; `x.conf` is `start on manual_x`; jobman disabled; motd empty | `docs/01-fast-boot-and-ssh.md`, `device/etc/upstart/*` |
-| Early hook / RAM saver / SSH | `/etc/upstart/koreader.conf`: 512 MiB zram swap, iptables 22, dropbear keep-alive loop, framework/bloat stop loop (keeps Bluetooth daemons), runs `koreader.sh` | `docs/01-fast-boot-and-ssh.md`, `docs/11-memory-and-swap.md` |
+| Early hook / RAM saver / SSH / boot fallback | `/etc/upstart/koreader.conf`: 512 MiB zram swap, iptables 22, dropbear keep-alive loop; normal mode starts KOReader under ready watchdog and RAM saver; failure/Exit triggers one-shot `/mnt/us/boot-stock` reboot to stock UI; `/mnt/us/disable-mods` persistent stock; optional Jobman hand-off; `bootguard.conf` fallback if hook never runs | `docs/01-fast-boot-and-ssh.md`, `docs/11-memory-and-swap.md`, `docs/14-recovery-and-rollback.md` |
 | KOReader UX | History = Home, Kindle-like Quick settings, sysfs frontlight, Exit → Power off (FBInk clear) / Reboot patches; `auto_suspend_timeout_seconds = 600`, `screensaver_type = "readingprogress"` | `docs/02-koreader-ux.md`, `docs/03-frontlight-poweroff.md`, `device/mnt/us/koreader/patches/` |
 | Sleep / auto-suspend | `/usr/bin/powerd` patched at `0x14888` (`mov r0,#1; bx lr`) to skip the `pbisplash` framework check. Manual Exit → Sleep and auto-suspend both work; short power press wakes with frontlight/Wi-Fi/BT intact | `docs/10-sleep-and-powerd.md` |
 | Memory / swap | `/dev/zram0` 512 MiB compressed RAM swap (`lzo`), swappiness 60, no disk swap; created by the early hook before KOReader | `docs/11-memory-and-swap.md` |
@@ -153,7 +156,12 @@ Bluetooth stock backups are under `/var/local/koreader-ux-backup/`
     `koreader.conf` must open the same TCP port it passes to `dropbear -p`
     (currently `22`). Older revisions used `3344`; the archived legacy boot
     trace and investigation log still mention that historical port.
-12. **Browser video ghosting vs panel cleanup:** active A2 video has inherent
+12. **Boot fallback flags:** `/mnt/us/boot-stock` is one-shot (removed on the
+    stock boot), `/mnt/us/disable-mods` is persistent until removed; both are
+    visible over USB. Stock mode starts X with stock refresh behavior and keeps
+    SSH alive. Optional Jobman is deferred to/handed off if installed; it is not
+    bundled. See `docs/01-fast-boot-and-ssh.md` section 1.3.1.
+13. **Browser video ghosting vs panel cleanup:** active A2 video has inherent
     moving-edge ghosting; idle/union full-panel GC16 `umode=1` clears paused
     frames/tab-bar residue, but periodic full-panel GC16 during active video is
     rejected. See `docs/12-browser-performance.md` and

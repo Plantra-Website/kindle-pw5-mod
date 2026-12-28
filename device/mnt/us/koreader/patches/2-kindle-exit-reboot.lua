@@ -2,14 +2,24 @@
 local Device = require("device")
 local UIManager = require("ui/uimanager")
 
+local function mark_intentional_shutdown()
+    local f = io.open("/var/tmp/koreader_shutdown", "w")
+    if f then
+        f:write(os.date("%Y-%m-%d %H:%M:%S"))
+        f:close()
+    end
+end
+
 Device.canReboot = function() return true end
 Device.reboot = function()
+    mark_intentional_shutdown()
     os.execute("sync")
     os.execute("/sbin/reboot")
 end
 
 Device.canPowerOff = function() return true end
 Device.powerOff = function()
+    mark_intentional_shutdown()
     os.execute("sync")
     -- Clear the e-ink screen so the last KOReader status/progress screen doesn't stay visible when off.
     os.execute("if [ -x /var/tmp/fbink ]; then /var/tmp/fbink -q -k -w; else /mnt/us/koreader/fbink -q -k -w; fi 2>/dev/null")
