@@ -6,17 +6,10 @@ before trying anything on the device.
 
 ## 1. Finish what's already staged (highest value, low risk)
 
-- **Scoped waveform profiles (done 2026-12-27):** lifecycle wiring and stock
-  fallback are active via `waveform_profile.sh`; see
-  `docs/13-eink-panel-and-waveform.md` section 13.3.1. Remaining: visual KOReader
-  page-turn and zone 7↔8 drift checks when cooler.
-- **Boot hardening / stock fallback (done 2026-12-27):** deferred RAM saver,
-  ready watchdog, in-place stock fallback for missing/failed KOReader startup,
-  one-shot `/mnt/us/boot-stock`, persistent `/mnt/us/disable-mods`,
-  `bootguard.conf` last-resort fallback and optional Jobman handoff; see
-  `docs/01-fast-boot-and-ssh.md` section 1.3.1.1 and
-  `docs/14-recovery-and-rollback.md`. Remaining: manually exercise the
-  interactive Reboot/Power-off shutdown-marker path.
+- **Remaining checks from waveform/boot work**
+  - Visual KOReader page-turn and zone 7↔8 temperature-drift check with the
+    scoped waveform profiles when the panel is cooler.
+  - Manually exercise the interactive Reboot/Power off shutdown-marker path.
 - **Add verification scripts** for the full stack:
   - A single `tools/verify-device.sh` that checks MD5s, boot state, swap,
     daemons, display settings and profiles, instead of pasting commands from
