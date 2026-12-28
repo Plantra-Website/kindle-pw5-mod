@@ -3,6 +3,14 @@
 # load the scoped browser waveform, start the on-demand X server, run Chrome +
 # on-screen keyboard, then restore the KOReader waveform and return to KOReader
 # when Chrome exits.
+
+# Mount the browser chroot image lazily so boot does not wait for loop/ext4 setup.
+R=/var/local/browser112
+if [ -f /mnt/us/browser112.img ]; then
+  mkdir -p "$R"
+  mountpoint -q "$R" || mount -t ext4 -o loop,rw,noatime /mnt/us/browser112.img "$R" 2>/dev/null
+fi
+
 if pidof reader.lua >/dev/null 2>&1; then
   setsid /bin/sh -c '
     cleanup() {

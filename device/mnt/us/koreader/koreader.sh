@@ -282,9 +282,9 @@ if [ "${STOP_FRAMEWORK}" = "no" ] && [ "${INIT_TYPE}" = "upstart" ]; then
         fi
 
         # Murder a few services to reclaim some RAM...
-        for job in ${TOGGLED_SERVICES}; do
-            stop "${job}"
-        done
+        # [boot-time patch] do this asynchronously so boot does not block on upstart
+        # while stock services are still starting; reader.lua starts immediately.
+        ( for job in ${TOGGLED_SERVICES}; do stop "${job}" >/dev/null 2>&1; done ) &
     fi
 fi
 

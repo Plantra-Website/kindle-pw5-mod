@@ -9,29 +9,43 @@ log() { echo "$(date '+%Y-%m-%d %H:%M:%S') waveform: $*" >> "$LOG" 2>/dev/null; 
 
 profile="$1"
 case "$profile" in
-  browser)  file=/mnt/us/browser112/400_B158_browser.bin.gz ;;
-  koreader) file=/mnt/us/browser112/400_B158_koreader.bin.gz ;;
-  stock)    file=/mnt/us/browser112/400_B158_stock.bin.gz ;;
+  browser|koreader|stock) ;;
   *) log "invalid profile '$profile'"; exit 2 ;;
 esac
 
-load_profile() {
+load_path() {
   [ -f "$1" ] || return 1
   [ -w /proc/hwtcon/cmd ] || return 1
   printf 'reload %s\n' "$1" > /proc/hwtcon/cmd 2>/dev/null || return 1
   return 0
 }
 
-if load_profile "$file"; then
-  log "loaded $profile profile ($file)"
+load_variant() {
+  variant_name=$1
+  # Prefer the raw .wbf cache on /var/local (ext3): hwtcon reload is ~0.08 s
+  # cold instead of 1.5-2.5 s for a raw/gzip file on FUSE /mnt/us. Fall back to
+  # /mnt/us .wbf then .bin.gz so the profiles still work without the cache.
+  for file in \
+      "/var/local/waveform-profiles/400_B158_${variant_name}.wbf" \
+      "/mnt/us/browser112/400_B158_${variant_name}.wbf" \
+      "/mnt/us/browser112/400_B158_${variant_name}.bin.gz"; do
+    [ -f "$file" ] || continue
+    if load_path "$file"; then
+      log "loaded $variant_name profile ($file)"
+      return 0
+    fi
+    log "failed to load $variant_name profile ($file)"
+  done
+  return 1
+}
+
+if load_variant "$profile"; then
   exit 0
 fi
 
-log "failed to load $profile profile ($file)"
 if [ "$profile" != "stock" ]; then
-  stock=/mnt/us/browser112/400_B158_stock.bin.gz
-  if load_profile "$stock"; then
-    log "loaded stock fallback ($stock)"
+  if load_variant stock; then
+    log "loaded stock fallback"
     exit 1
   fi
 fi

@@ -75,9 +75,15 @@ before trying anything on the device.
 
 ## 5. System / reliability / security
 
-- **Boot-time and service audit**
-  - Measure a fresh boot timeline further; see which remaining upstart services
-    can be trimmed without breaking Bluetooth/audio/sleep.
+- **Boot-time and service audit (deep dive done 2026-12-27)**
+  - Optimized: deferred `/mnt/us` tmp cleanup, lazy browser image mount, raw
+    waveform cache on `/var/local`, background iptables, PID poll instead of
+    `sleep 1`, early hook without `started powerd` + frontlight sysfs guard fix,
+    zram guard, async `TOGGLED_SERVICES` stop. See `docs/01-fast-boot-and-ssh.md`
+    section 1.5 (reader.lua ~11 s, patches ~18 s, delayed marker ~23 s).
+  - Remaining: `g_mass_storage` modprobe (~0.8 s) deferral, rootfs e2fsck/journal
+    recovery (~0.75 s), KOReader Lua/plugin load under the stock boot storm (~7 s)
+    (`docs/01-fast-boot-and-ssh.md` section 1.5).
 - **Wi-Fi and SSH resilience**
   - Better Wi-Fi reconnect script, SSH key-only auth or subnet restriction, and
     a small system health page/log.

@@ -1,0 +1,160 @@
+#!/bin/sh
+
+BOOT_MOUNT_FAILURE_CODE=117
+
+disk_geometry_calc() {
+
+  _BASE_MNTUS_DEV=`basename ${MNTUS_DEV}`
+
+  # retrieve the base drive parameters
+  _GEOM=`sfdisk --show-geometry ${MNTUS_DEV}`
+  _TRACKSIZE=`echo ${_GEOM} | awk /${_BASE_MNTUS_DEV}/\ '{ print $6 }'`
+  _HEADS=`echo ${_GEOM} | awk /${_BASE_MNTUS_DEV}/\ '{ print $4 }'`
+  _CYLSIZE=`expr ${_TRACKSIZE} \* ${_HEADS}`
+
+  PART_START=${_TRACKSIZE}
+  # compute the loopback offset
+  SECTOR_SIZE=512
+  PART_OFFSET=`expr ${PART_START} \* ${SECTOR_SIZE}`
+
+  f_log I userstore disk_geometry_calc "${_TRACKSIZE}:${_HEADS}" ""
+}
+
+#extracts data bundle to userstore and persistent data bundle to persistent partition
+install_data()
+{
+	source /etc/upstart/bundlefuncs
+
+	local DATA_FILE="data.stgz"
+	local DATA_PATH="${MNTUS_MP}/${DATA_FILE}"
+	local PDATA_PATH="${MNTUS_MP}/pdata.tar"
+	local MANIFEST_PATH_FROM="/usr/lib/font/manifests/*"
+	local MANIFEST_PATH_TO="/var/local/font/manifests/"
+	local FONT_UPDATE_SKIP_FILE="/var/local/fontUpdateSkip"
+	local RET=1
+	local RET_PDATA=1
+	local RET_MANIFEST=1
+	local TEST_DATA_PATH="${MNTUS_MP}/testutils"
+	local PDATA_EXTRACTOR_SCRIPT="/usr/local/bin/pdata_extractor"
+
+	if [ ! -e "${DATA_PATH}"  -a ! -f "${DATA_PATH}" ]; then
+		return 1
+	fi
+
+	f_log I userstore install_data "found_data" "found ${DATA_FILE}"
+
+	if [[ -f "${PDATA_PATH}" ]]; then
+		rm -f ${PDATA_PATH}
+	fi
+
+	if parse_bundle "${DATA_PATH}" ; then
+		if [ "${OTA_VERSION}" != "SP01" ] ; then
+			f_log E userstore install_data "signature_check_failed" "${DATA_FILE} is not signed, removing file"
+			rm -f "${DATA_PATH}"
+			return 1
+		fi
+		verify_bundle "${DATA_PATH}" "${OTA_BLOCKSIZE}"
+		RET=$?
+		if [ $RET -eq 0 ] ; then
+			f_log I userstore install_data "extract_data" "extracting ${DATA_FILE}"
+			rm -rf "${TEST_DATA_PATH}-tmp"
+			dd if="${DATA_PATH}" bs=${OTA_BLOCKSIZE} skip=1 | tar xzvf - -C "${MNTUS_MP}"
+			RET=$?
+			if [ $RET -eq 0 ] ; then
+				if [[ -f "${PDATA_PATH}" ]] && [[ -f "${PDATA_EXTRACTOR_SCRIPT}" ]] && [[ "$BOARD_PERSIST_PARTITION" == "true" ]] ; then
+					sh ${PDATA_EXTRACTOR_SCRIPT} ${MNTUS_MP}
+					RET_PDATA=$?
+					if [ $RET_PDATA -ne 0 ] ; then
+						f_log I userstore install_data "extract_data" "pdata extraction failed RET=$RET_PDATA"
+					fi
+				fi
+			else
+				f_log E userstore install_data "extract_data_failed" "extracting ${DATA_FILE} failed. Ret=$RET"
+			fi
+		else
+			f_log I userstore install_data "extract_data" "verify_bundle failed RET=$RET"
+		fi
+	fi
+
+	if [ $RET -eq 0 ] ; then
+		if [ -d "${TEST_DATA_PATH}-tmp" ]; then
+			rm -rf "${TEST_DATA_PATH}"
+			mv "${TEST_DATA_PATH}-tmp" "${TEST_DATA_PATH}"
+		fi
+		f_log I userstore install_data "extract_data" "extracting ${DATA_FILE} succeeded, removing file"
+		mkdir -p ${MANIFEST_PATH_TO}
+		cp ${MANIFEST_PATH_FROM} ${MANIFEST_PATH_TO}
+		RET_MANIFEST=$?
+		if [ $RET_MANIFEST -eq 0 ] ; then
+			f_log I userstore install_data "extract_data" "copying font manifest succeeded"
+			touch ${FONT_UPDATE_SKIP_FILE}
+			RET_MANIFEST=$?
+			if [ $RET_MANIFEST -eq 0 ] ; then
+				f_log I userstore install_data "extract_data" "touching font update skip file succeeded"
+			else
+				f_log E userstore install_data "extract_data_failed" "touching font update skip file failed"
+			fi
+		else
+			f_log E userstore install_data "extract_data_failed" "copying font manifest failed"
+		fi
+		rm -f "${DATA_PATH}" || true
+	fi
+
+	if [ ! -e "/PRE_GM_DEBUGGING_FEATURES_ENABLED__REMOVE_AT_GMC" ] ; then
+		rm -f "${DATA_PATH}" || true
+	fi
+	# Make sure all data is written to disk
+	sync
+
+	if [ $RET -ne 0 ] ; then
+		return $RET
+	elif [ $RET_PDATA -ne 0 ] ; then
+		return $RET_PDATA
+	else
+		return $RET;
+	fi
+}
+
+setup() {
+	f_log I userstore setup "create_default" "creating userstore system directories" I
+	mkdir -p ${MNTUS_MP}/system
+	RET=$?
+	if [ $RET -ne 0 ] ; then
+		f_log I userstore setup "mkdir_failed" "$RET"
+		f_log I userstore setup "Error in creating userstore system directories" ""
+		exit 1
+	fi
+}
+
+post_start_us() {
+	# Userstore needs to be mounted no-exec for
+	if [ ! -f /MNTUS_EXEC ]; then
+		/bin/mount /mnt/us
+	else
+		/bin/mount /mnt/us -o exec
+	fi
+}
+
+userstore_cleanup_after_ota() {
+	# [boot-time patch] Defer the full /mnt/us temp-file scan off the boot path;
+	# this find takes ~2 s cold and otherwise blocks mounted_userstore/powerd/KOReader.
+	nohup /usr/bin/setsid /bin/sh -c 'sleep 15; find /mnt/us/. -type f -name "*.tmp" -exec rm -f {} \; >/dev/null 2>&1' >/dev/null 2>&1 </dev/null &
+}
+
+pre_stop_us() {
+	lipc-send-event -r 3 com.lab126.hal usbUnconfigured
+	STATUS=`lipc-get-prop com.lab126.volumd driveModeState`
+	I=0
+	while [ ${STATUS} -ne 0 ]; do
+		sleep 1
+		STATUS=`lipc-get-prop com.lab126.volumd driveModeState`
+		I=$(($I+1))
+		[ $I -gt 4 ] && break;
+	done
+
+	sync
+	echo 3 > /proc/sys/vm/drop_caches
+	sync
+
+	f_log I userstore pre_stop_us "" "filesystem sync done"
+}

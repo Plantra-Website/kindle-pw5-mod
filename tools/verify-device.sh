@@ -51,6 +51,7 @@ if initctl status koreader 2>/dev/null | grep -q 'start/running'; then
 else
   fail "koreader upstart task not start/running"
 fi
+if pidof powerd >/dev/null 2>&1; then pass "powerd running"; else fail "powerd not running"; fi
 for proc in Xorg awesome blanket mesquite; do
   if pidof "$proc" >/dev/null 2>&1; then
     fail "$proc running (expected normal KOReader, no X/stock UI)"
@@ -121,7 +122,7 @@ temp=$(cat /proc/hwtcon/temp 2>/dev/null)
 info "hwtcon temp: ${temp:-unavailable}"
 active_wf=$(dmesg 2>/dev/null | sed -n 's/.*reload waveform file \(.*\) done.*/\1/p' | tail -1)
 case "$active_wf" in
-  /mnt/us/browser112/400_B158_koreader.bin.gz) pass "active waveform profile: KOReader" ;;
+  */400_B158_koreader.wbf|*/400_B158_koreader.bin.gz) pass "active waveform profile: KOReader ($active_wf)" ;;
   "") fail "no active waveform reload found in dmesg" ;;
   *) fail "active waveform profile: ${active_wf}" ;;
 esac
@@ -133,18 +134,21 @@ md5_file /usr/bin/powerd f9dbdfc482afc5acc9541ed1ec05b2da
 md5_file /usr/bin/audiomgrd 3255f775a1c65a9b1f9e151a81d1a3b0
 md5_file /usr/lib/libbluetooth.so 54bc2242507b184920c31b714af77e74
 md5_file /mnt/us/KinAMP/KinAMP f4b815242d3765537d020550dd70ffcb
-md5_file /mnt/us/koreader/koreader.sh 7a44ff3200522313a0fe3667e14232dd
+md5_file /mnt/us/koreader/koreader.sh e5f7a1f1816a0c14c7b4d746be0c265c
+md5_file /mnt/us/koreader/patches/2-kindle-frontlight-sysfs.lua 3d2d1924498bd97b0457002a35816501
 md5_file /mnt/us/browser112/eink_tune.so a2aaefed8031405774d21b05c65d638d
-md5_file /mnt/us/browser112/chrome112.sh 3515cc3fb1b041ca7e26226fd20233fe
-md5_file /mnt/us/browser112/browser112.sh 86ccead24ba71ec74e6ba04434d2850a
-md5_file /mnt/us/browser112/waveform_profile.sh e72d8a33f05895b97c3c40997b8af27e
+md5_file /mnt/us/browser112/chrome112.sh 2471b0d0221ce925fd6b762576fcf243
+md5_file /mnt/us/browser112/browser112.sh 22ab3d8794b2cb8548eb7b06ffe34091
+md5_file /mnt/us/browser112/waveform_profile.sh 7755c6f9d07958fd435ed64344e63cbf
 md5_file /mnt/us/browser112/400_B158_browser.bin.gz 4ce3349d74cdfec68896a662bacef844
 md5_file /mnt/us/browser112/400_B158_koreader.bin.gz 357285fbf7a01c13a33e545c7db7de2a
 md5_file /mnt/us/browser112/400_B158_stock.bin.gz 9d31c37a4cf7bb355f497b0a480fddf3
-md5_file /etc/upstart/koreader.conf c43391a6ae5fda8913ffeed4e501eb18
+md5_file /etc/upstart/koreader.conf 59cad657c3922b1ef2e5d2862522c651
 md5_file /etc/upstart/x.conf b153c2b52fb93bbabc61e32845d98d04
 md5_file /etc/upstart/bootguard.conf a4a09273ef38e6f01f15e4ef15d7d5bc
 md5_file /etc/upstart/system.conf c3fc7c04b68c3e8bf53044cd45c88c95
+md5_file /etc/upstart/zram_setup.conf 7d3b66464579788e3e99fcf8c4d23ad7
+md5_file /etc/upstart/userstore_common_utils 27706dd5e307cdb359c074dede402fde
 md5_file /mnt/us/battery-log.sh 334bc2cab98be7cb85defe30ac926d20
 md5_file /etc/upstart/battery-log.conf e744666c0ed48afdb4cd70b27283d5c3
 

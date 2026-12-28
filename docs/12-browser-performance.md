@@ -317,12 +317,15 @@ for all ≥100k px.
   `EINK_TUNE_MIN_AREA=100000`, `EINK_TUNE_IDLE_WAVE=2`,
   `EINK_TUNE_IDLE_FULL=1`, `EINK_TUNE_IDLE_UMODE=1`; `x.conf` md5
   `b153c2b52fb93bbabc61e32845d98d04`; `chrome112.sh` md5
-  `3515cc3fb1b041ca7e26226fd20233fe` with restore-pages bubble fix;
-  `browser112.sh` md5 `86ccead24ba71ec74e6ba04434d2850a`;
-  `waveform_profile.sh` md5 `e72d8a33f05895b97c3c40997b8af27e`. Scoped
-  waveform profiles are wired: normal boot loads `400_B158_koreader.bin.gz`,
-  browser launch loads `400_B158_browser.bin.gz` before X/Chromium and restores
-  KOReader on exit, and stock modes/fallback load `400_B158_stock.bin.gz` (see
+  `2471b0d0221ce925fd6b762576fcf243` with restore-pages bubble fix and lazy
+  browser image mount; `browser112.sh` md5
+  `22ab3d8794b2cb8548eb7b06ffe34091`; `waveform_profile.sh` md5
+  `7755c6f9d07958fd435ed64344e63cbf`. Scoped waveform profiles are wired:
+  normal boot loads the KOReader profile, browser launch loads the browser
+  profile before X/Chromium and restores KOReader on exit, and stock
+  modes/fallback load the stock profile; raw `.wbf` files in
+  `/var/local/waveform-profiles/` are preferred for fast boot reload with
+  `/mnt/us` `.wbf`/`.bin.gz` fallback (see
   `docs/13-eink-panel-and-waveform.md` section 13.3.1).
 - **Cleanup behavior:** active video periodic cleanup stays partial AUTO on the
   video rect every 24 fast frames; idle/union cleanup is one full-panel GC16

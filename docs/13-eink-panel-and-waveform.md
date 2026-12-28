@@ -170,8 +170,10 @@ white for inspecting ghosting/banding. Restart KOReader with
 
 - **Helper:** `/mnt/us/browser112/waveform_profile.sh browser|koreader|stock`
   writes `reload <path>` to `/proc/hwtcon/cmd`, logs to
-  `/mnt/us/koreader-boot.log` (`waveform: ...`), and reloads
-  `400_B158_stock.bin.gz` if the requested profile is missing or reload fails.
+  `/mnt/us/koreader-boot.log` (`waveform: ...`), prefers the raw `.wbf` cache in
+  `/var/local/waveform-profiles/` (fast local-ext3 reload), then falls back to
+  `/mnt/us/browser112/*.wbf` and `*.bin.gz`, and reloads stock if the requested
+  profile is missing or reload fails.
 - **Boot:** normal boot loads the KOReader profile after preflight passes and
   before launching `koreader.sh`. `stock_mode()`, `resume_stock_inplace()`, and
   `bootguard.conf` load the stock profile before starting stock X.

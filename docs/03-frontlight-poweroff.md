@@ -81,9 +81,12 @@ Persistence:
 - It is written only when a slider change alters the values; the patch does
   **not** restore or force any value at KOReader startup. Whatever is in sysfs
   stays there until changed.
-- Guard `is_our_device(self)` checks `self.fl_intensity_file ==
-  "/sys/class/backlight/fp9966-bl1/brightness"`, so other Kindle models keep
-  stock behavior.
+- Guard `is_our_device(self)` checks
+  `self.fl_intensity_files[1] == "/sys/class/backlight/fp9966-bl1/brightness"`,
+  so other Kindle models keep stock behavior. (Fixed 2026-12-27: the earlier
+  singular `self.fl_intensity_file` check was always false on this KOReader
+  version, making the patch fall back to LIPC; see `docs/01-fast-boot-and-ssh.md`
+  section 1.5.)
 
 Test: open Quick settings (top-right corner tap) or the frontlight dialog, drag
 brightness/warmth, verify `/sys/class/backlight/fp9966-bl{1,0}/brightness` and

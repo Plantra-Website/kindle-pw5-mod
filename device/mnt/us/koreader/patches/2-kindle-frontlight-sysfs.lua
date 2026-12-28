@@ -49,7 +49,7 @@ local function save_frontlight()
 end
 
 local function is_our_device(self)
-    return self and self.fl_intensity_file == FL_FILE
+    return self and self.fl_intensity_files and self.fl_intensity_files[1] == FL_FILE
 end
 
 local function fl_to_native(self, raw)

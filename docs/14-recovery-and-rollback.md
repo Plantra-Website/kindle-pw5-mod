@@ -23,6 +23,8 @@ Rootfs (run `mntroot rw`; this unit's persistent `rw` rootfs is debug-only):
 - `/etc/upstart/x.conf` — `start on manual_x`; `eink_tune` preload + cleanup env; unsets `LD_PRELOAD` in stock mode
 - `/etc/upstart/bootguard.conf` — last-resort stock-X fallback if `/mnt/us` hook never runs
 - `/etc/upstart/system_setup_after_shpm.conf` — added `start on started system_setup`
+- `/etc/upstart/userstore_common_utils` — deferred `/mnt/us` `*.tmp` cleanup off the boot path
+- `/etc/upstart/zram_setup.conf` — skip stock 128 MiB zram creation if the hook already set 512 MiB
 - `/etc/upstart/system.conf` — **debug-only:** post-start final remount changed `ro` → `rw` so `/` stays writable; normal installs should keep stock `ro`; exact copy in `device/etc/upstart/system.conf`
 - `/etc/upstart/jobman_recovery.conf` → `.disabled`
 - `/etc/upstart/koreader-ssh.conf` / `koreader-sshd.conf` → `.disabled`
@@ -39,7 +41,7 @@ Rootfs (run `mntroot rw`; this unit's persistent `rw` rootfs is debug-only):
 User store (`/mnt/us`, always writable):
 
 - `/mnt/us/koreader/koreader.sh` — skip pillow disable LIPC; drop `stored` from `TOGGLED_SERVICES` (avoids Mesquite restart reboot on early failure)
-- `/mnt/us/browser112/waveform_profile.sh` — scoped waveform loader with stock fallback; logs to `/mnt/us/koreader-boot.log`
+- `/mnt/us/browser112/waveform_profile.sh` — scoped waveform loader with stock fallback and `/var/local/waveform-profiles/*.wbf` raw cache; logs to `/mnt/us/koreader-boot.log`
 - `/mnt/us/battery-log.sh` — battery/thermal/CPU CSV logger; `/etc/upstart/battery-log.conf` starts it at boot; output `/mnt/us/battery-log.csv`
 - `/mnt/us/koreader/patches/2-kindle-{home,quick-settings,frontlight-sysfs,exit-reboot,boot-ready}.lua`
 - `/mnt/us/koreader/settings.reader.lua`, `settings/gestures.lua`
@@ -62,6 +64,7 @@ User store (`/mnt/us`, always writable):
 |---|---|
 | `/mnt/us/koreader/koreader.sh` | `/mnt/us/koreader/koreader.sh.bak-fastboot`; `/mnt/us/koreader/koreader.sh.bak-before-stored-fix` |
 | `/mnt/us/browser112/browser112.sh`, `/etc/upstart/koreader.conf`, `/etc/upstart/bootguard.conf` | `/mnt/us/backups/pre-waveform-lifecycle/{browser112.sh,koreader.conf,bootguard.conf}` |
+| Boot-timing files: `userstore_common_utils`, `koreader.conf`, `zram_setup.conf`, `browser112.sh`, `chrome112.sh`, `waveform_profile.sh`, `koreader.sh`, `2-kindle-frontlight-sysfs.lua` | `/mnt/us/backups/pre-boot-timing/` |
 | `/mnt/us/koreader/patches/*` | `/var/local/koreader-ux-backup/patches/`; pre-boot-hardening copies for `exit-reboot` in `/mnt/us/backups/pre-boot-hardening/` |
 | `/etc/upstart/koreader.conf`, `/etc/upstart/x.conf` | `/mnt/us/backups/pre-boot-hardening/{koreader.conf,x.conf}`; repo `device/` tree |
 | `/etc/upstart/system.conf` (debug-only change) | Repo `device/etc/upstart/system.conf`; stock line is `mount -o ro,remount /` under `#Mounting root RO` (no on-device stock backup) |
@@ -213,7 +216,9 @@ this change. To restore stock read-only behavior on this unit:
   there. Waveform profiles on `/mnt/us/browser112/400_B158_*.bin.gz` include a
   stock copy; `/mnt/wfm` remains untouched. To force the stock waveform at any
   time without rebooting, run
-  `sh /mnt/us/browser112/waveform_profile.sh stock`.
+  `sh /mnt/us/browser112/waveform_profile.sh stock`. The optional fast raw
+  cache lives in `/var/local/waveform-profiles/` and is derived with
+  `gzip -dc /mnt/us/browser112/400_B158_<profile>.bin.gz > /var/local/waveform-profiles/400_B158_<profile>.wbf`.
 - Tooling: `tools/verify-device.sh` is a read-only stack check;
   `tools/apply-device.sh` applies `device/` files and binary patches over SSH,
   backs up overwritten files to `/mnt/us/backups/apply-<timestamp>/`, and

@@ -3,6 +3,12 @@
 R=/var/local/browser112
 export DISPLAY="${DISPLAY:-:0}"
 
+# Mount the browser chroot image lazily if launched directly (normally done by browser112.sh).
+mkdir -p "$R"
+if [ -f /mnt/us/browser112.img ]; then
+  mountpoint -q "$R" || mount -t ext4 -o loop,rw,noatime /mnt/us/browser112.img "$R" 2>/dev/null
+fi
+
 killall -9 chromium-browser chromium-browse chrome_crashpad 2>/dev/null
 killall -9 matchbox-keyboard matchbox-keyboar 2>/dev/null
 
