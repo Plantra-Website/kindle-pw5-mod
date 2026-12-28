@@ -97,6 +97,16 @@ for daemon in btmanagerd acsbtfd wmt_service audiomgrd; do
     fail "daemon $daemon not running"
   fi
 done
+if [ -f /var/tmp/battery-log.pid ] && kill -0 "$(cat /var/tmp/battery-log.pid 2>/dev/null)" 2>/dev/null; then
+  pass "battery logger running"
+else
+  fail "battery logger not running"
+fi
+if [ -s /mnt/us/battery-log.csv ]; then
+  pass "battery log present"
+else
+  fail "battery log missing/empty"
+fi
 
 echo "== display / waveform =="
 bpp=$(cat /sys/class/graphics/fb0/bits_per_pixel 2>/dev/null)
@@ -135,6 +145,8 @@ md5_file /etc/upstart/koreader.conf c43391a6ae5fda8913ffeed4e501eb18
 md5_file /etc/upstart/x.conf b153c2b52fb93bbabc61e32845d98d04
 md5_file /etc/upstart/bootguard.conf a4a09273ef38e6f01f15e4ef15d7d5bc
 md5_file /etc/upstart/system.conf c3fc7c04b68c3e8bf53044cd45c88c95
+md5_file /mnt/us/battery-log.sh 334bc2cab98be7cb85defe30ac926d20
+md5_file /etc/upstart/battery-log.conf e744666c0ed48afdb4cd70b27283d5c3
 
 echo "== summary =="
 echo "PASS=$PASS FAIL=$FAIL"

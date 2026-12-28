@@ -14,12 +14,13 @@ before trying anything on the device.
 
 ## 2. Everyday reading / sleep / power
 
-- **Battery-life study and CPU governor tuning**
-  - The docs note the CPU governor is `performance` on both clusters. Measure
-    idle drain and reading snappiness with `performance` vs
-    `ondemand`/`schedutil`/`powersave`.
-  - Add a small battery/thermal logger to `/mnt/us` (voltage/percent, temp
-    zones, suspend time).
+- **Battery-life study and CPU governor tuning (partial 2026-12-27)**
+  - Done: `/mnt/us/battery-log.sh` + upstart job log battery/thermal/CPU CSV to
+    `/mnt/us/battery-log.csv`; governor benchmark in `docs/10-sleep-and-powerd.md`
+    section 10.5 (`ondemand`/`schedplus` lower idle frequency without hurting
+    the CPU benchmark; `powersave` is ~1.65× slower; boot stays `performance`).
+  - Remaining: unplugged idle-drain and KOReader reading-snappiness comparison
+    before changing the boot governor.
 - **Frontlight quality-of-life**
   - Investigate whether a light sensor/IIO interface exists for auto-brightness.
   - Scheduled warmth/brightness presets (night mode time windows), per-app

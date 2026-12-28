@@ -9,6 +9,7 @@
 - **10.2** Root cause and patch — why powerd ignored the button and the fix
 - **10.3** Verified suspend and auto-suspend — suspend/resume flow and wake alarms
 - **10.4** Reference — recovery
+- **10.5** Battery/thermal logging and CPU governors — logger script and measurements
 
 ## 10.1 Summary and symptom
 
@@ -118,3 +119,44 @@ auto-suspend), with an idle KOReader running:
 To undo the fix, restore stock `powerd` and reboot using the procedure in
 `docs/14-recovery-and-rollback.md` section 14.4.2. Note that stock `powerd`
 ignores the power button while the Amazon framework is stopped.
+
+## 10.5 Battery/thermal logging and CPU governors
+
+### 10.5.1 Logger
+
+`/mnt/us/battery-log.sh` (repo: `device/mnt/us/battery-log.sh`) is started by
+`/etc/upstart/battery-log.conf` on `mounted_userstore and started powerd`. It
+appends one CSV row every 300 s (`BATTERY_LOG_INTERVAL`) to
+`/mnt/us/battery-log.csv`; `battery-log.sh once` writes a single sample and
+`battery-log.sh show` prints the log.
+
+Columns: timestamp/epoch, `/proc/uptime`, `suspend_s` (wall time since boot minus
+`/proc/uptime`), battery percent/status/voltage/current/temp/charge/cycle, CPU/AP/
+PCB/APC/hwtcon temperatures + hwtcon zone, CPU governors and current
+frequencies, load averages, `MemAvailable` and swap used. The daemon lives in
+`/var/tmp/battery-log.pid`.
+
+### 10.5.2 CPU governor measurements (2026-12-27)
+
+Available governors on both CPUs: `schedplus interactive ondemand userspace
+powersave performance`. The stock boot value is `performance` (set by
+`system.conf`). Benchmark: 100M-iteration LuaJIT loop, 3 runs per governor;
+idle frequency read after 2 s. Device was charging at 90% (so this is not a
+discharge-current measurement).
+
+| Governor | Idle freq CPU0/CPU1 | 100M loop (3 runs) | Notes |
+|---|---|---|---|
+| `performance` | 1000 / 1000 MHz | 0.82 s | current boot default |
+| `interactive` | 1000 / 1000 MHz | 0.82 s | stays high at idle |
+| `ondemand` | 600 / 833 MHz | 0.82–0.83 s | scales up under load |
+| `schedplus` | 733 / 733 MHz | 0.82 s | scales up under load |
+| `powersave` | 600 / 600 MHz | 1.36–1.37 s | ~1.65× slower |
+
+`ondemand` and `schedplus` lower idle frequency without slowing this CPU
+benchmark; `powersave` does slow it. Boot stays on `performance` until an
+unplugged battery-drain + KOReader reading-snappiness comparison is done. To
+test a runtime change:
+
+```sh
+for p in /sys/devices/system/cpu/cpufreq/policy*; do echo ondemand > "$p/scaling_governor"; done
+```

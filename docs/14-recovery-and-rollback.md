@@ -40,6 +40,7 @@ User store (`/mnt/us`, always writable):
 
 - `/mnt/us/koreader/koreader.sh` — skip pillow disable LIPC; drop `stored` from `TOGGLED_SERVICES` (avoids Mesquite restart reboot on early failure)
 - `/mnt/us/browser112/waveform_profile.sh` — scoped waveform loader with stock fallback; logs to `/mnt/us/koreader-boot.log`
+- `/mnt/us/battery-log.sh` — battery/thermal/CPU CSV logger; `/etc/upstart/battery-log.conf` starts it at boot; output `/mnt/us/battery-log.csv`
 - `/mnt/us/koreader/patches/2-kindle-{home,quick-settings,frontlight-sysfs,exit-reboot,boot-ready}.lua`
 - `/mnt/us/koreader/settings.reader.lua`, `settings/gestures.lua`
 - `/mnt/us/koreader/frontend/ui/elements/{filemanager,reader}_menu_order.lua`

@@ -38,6 +38,8 @@ and rollback procedures are in `docs/14-recovery-and-rollback.md` sections
 - [x] `jobman` recovery prompt/log gone.
 - [x] Bluetooth daemons alive after boot (`pidof btmanagerd acsbtfd audiomgrd`;
       `wmt_service` in process list).
+- [x] Battery/thermal logger daemon running (`/var/tmp/battery-log.pid`) and
+      `/mnt/us/battery-log.csv` has header + rows; `battery-log.sh once` appends.
 
 Useful checks from SSH:
 
