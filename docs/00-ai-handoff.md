@@ -37,7 +37,7 @@ sources are stopped — do not remove them without understanding those effects.
 | On-demand X / KinAMP | `kinamp.sh` wrapper starts X via `/sbin/start x`, stops it on exit; KinAMP BT button patched to open `bt_menu.sh` picker; BT stack untouched by RAM saver | `docs/04`, `docs/05` |
 | Bluetooth stereo | `audiomgrd` `0x5edc` (`mov r2,#2`), `libbluetooth.so` `0xdbfe8` (`num_channel=2`); stock SBC negotiation kept; verified L/R test tones | `docs/06`, `tools/patch_binaries.py` |
 | Navidrome | Streaming browser in `kinamp.koplugin` + `navidrome/`; config `/mnt/us/KinAMP/.navidrome.conf` is **not** in repo | `docs/09` |
-| Chromium 112 browser | Ubuntu 18.04 armhf chroot at `/var/local/browser112`; source-built Chromium 112 with Y8 patch; launcher `/mnt/us/browser112/`; KOReader plugin Tools → Web browser; 8-bit Y8 Xorg with Skia `kGray_8`; bottom matchbox keyboard; return to KOReader; `eink_tune.so` LD_PRELOAD via x.conf clears hwtcon `update_flags`, uses A2 for large partial updates, and runs periodic/idle AUTO grayscale cleanup (defaults: clean every 24 fast frames, idle gap 600 ms) | `browser112/README.md`, `browser112/chromium-112-kindle-y8.patch`, `browser112/eink_tune.c`, `docs/12-browser-performance.md` |
+| Chromium 112 browser | Ubuntu 18.04 armhf chroot at `/var/local/browser112`; source-built Chromium 112 with Y8 patch; launcher `/mnt/us/browser112/`; KOReader plugin Tools → Web browser; 8-bit Y8 Xorg with Skia `kGray_8`; bottom matchbox keyboard; return to KOReader; `eink_tune.so` LD_PRELOAD via x.conf clears hwtcon `update_flags`, uses A2 for large partial updates, runs periodic partial AUTO cleanup every 24 fast frames and idle/union full-panel GC16 `umode=1` cleanup; `chrome112.sh` suppresses restore-pages bubble; scoped waveform profiles (browser 7-frame zone-7 A2; KOReader 8-frame zone-7 A2 + zero-hold trims; stock fallback) generated under `/mnt/us/browser112/`, production still stock until browser/boot lifecycle wiring | `browser112/README.md`, `browser112/chromium-112-kindle-y8.patch`, `browser112/eink_tune.c`, `browser112/make_waveform_profiles.py`, `docs/12-browser-performance.md` |
 
 ## Binary patches at a glance
 
@@ -173,7 +173,7 @@ matching the table above; settings `auto_suspend_timeout_seconds = 600`,
 - `docs/09-navidrome.md` — Navidrome streaming in KinAMP
 - `docs/10-sleep-and-powerd.md` — powerd pbisplash fix + suspend/resume
 - `docs/11-memory-and-swap.md` — zram swap, resizing, Chromium memory flags
-- `docs/12-browser-performance.md` — measured browser/video fps, damage/paint path, hwtcon/IGL profiling, `eink_tune`, optimization roadmap
+- `docs/12-browser-performance.md` — current browser/video performance, cleanup policy, artifact findings, waveform profiles and integration next steps
 - `README.md` — summary table, repo map, patch recipes
 - `LICENSE` — GNU GPL v3.0-or-later for this repo's original content
 - `ATTRIBUTION.md` + `LICENSES/` — KinAMP (GPL-3.0), KOReader (AGPL-3.0),

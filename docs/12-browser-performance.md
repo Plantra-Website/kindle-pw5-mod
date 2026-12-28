@@ -221,192 +221,99 @@ framebuffer pixels changed between updates so each update is a real transition.
 - Only `/dev/fb0` SEND/WAIT ioctls and `/proc/hwtcon/cmd` waveform reloads were
   used; final full GC16 refresh was issued after stress updates.
 
-### Waveform file format and custom-frame experiment
+### Waveform file format, timing, stress results and scoped profiles
 
 Parsed from `hwtcon_v2.ko` (`wf_lut_waveform_table_init` /
-`wf_lut_get_waveform_len`) and the real `400_B158...` blob:
+`wf_lut_get_waveform_len`) and the real `400_B158_HLD801_ED068KC5C6_TC` blob:
 
 - `0x0000–0x00BF`: header (name + metadata)
 - `0x00C0–0x08BF`: 32 temp zones × 16 slots × 4-byte big-endian data offsets
 - `0x08C0–0x10BF`: 32 × 16 × 4-byte length entries (first 3 bytes big-endian,
   fourth pad). The length is the **frame/phase count**, not bytes.
 - `0x10C0+`: waveform data blocks, **256 bytes per frame** (16×16 transition
-  LUT). For temp zone 7: A2 = slot 6, 10 frames (~143–145 ms); P2SW = slot 13,
-  10 frames (~143 ms); DU = slot 1, 18 frames (~237 ms); GC16 = slot 2,
-  34 frames (~426 ms); INIT = slot 0, 83 frames (~1 s).
-- A2 temp zone 7 frame contents: frames 0–8 are identical active drive frames
-  (the 16×16 LUT is 250 zeros, three 1s and three 32s); frame 9 is an all-zero
-  hold frame. So 10→9 removes only the trailing zero phase (no pigment-drive
-  change), while 10→8 / 10→7 remove one/two active drive pulses (8 or 7 of the
-  original 9).
-- A2 active-pulse counts vary strongly by temperature zone (each slot has one
-  trailing zero hold frame): zone 0 = 27 active/28 frames, zone 5 = 13/14,
-  zone 6 = 11/12, **zone 7 = 9/10**, **zone 8+ = 7/8** (GC16 likewise drops
-  from 34 frames in zone 7 to 29 in zone 8). So 7-frame zone 7 matches the
-  warmer zones' stock 7 active pulses (without the zero hold); colder zones
-  must not be shortened blindly.
-- The 16-slot association table in kernel rodata maps modes to slots; modes
-  14–17 are unmapped (`-EBADF`), and some unmapped/unloaded modes fall back to
-  slot 0 (~1 s).
+  LUT). Normal modes end with trailing all-zero hold frames; slots 5/7 are
+  single-zero placeholders, P2SW (`13`) has multiple trailing zeros, and zones
+  20–31 are empty.
+- Populated zones use fewer frames as temperature rises. Zone 7 (temp ~22–23 °C,
+  `temp_zone:7`): A2 = slot 6, 10 frames = 9 active + 1 zero hold; DU = slot 1,
+  18 = 17+1; GC16 = slot 2, 34 = 33+1; GL16/GLR16 = 26 = 25+1; INIT = 83 = 81+2;
+  DUNM = 20 = 19+1; P2SW = 10. Zone 8+ (temp ~24–25 °C, `temp_zone:8`): A2 = 8
+  frames = 7 active + 1 zero hold; GC16 = 29 frames; DU = 16. Cold zones have
+  many more active pulses (zone 6: 11 active; zone 0: 27 active).
+- A2 zone-7 frames 0–8 are identical active drive frames (16×16 LUT = 250 zeros,
+  three 1s and three 32s); frame 9 is all-zero. So 10→9 removes only the trailing
+  zero phase (no drive change), while 10→8 / 10→7 remove one/two active pulses.
+- The active `400_B158_HLD801_ED068KC5C6_TC.bin.gz` blob (148,507 bytes gzip,
+  1,702,336 bytes uncompressed) was copied **read-only** from
+  `/mnt/wfm/waveform_to_use/` on `/dev/mmcblk0p2` (4 MB vfat); `/mnt/wfm` was
+  unmounted and never modified. `/data/init_bin/wf_lut.gz` is a generic
+  `400_B010...` LUT, not the active panel blob. Waveform reloads use
+  `echo "reload <path>" > /proc/hwtcon/cmd`; reload is accepted and logged by
+  the kernel (`reload waveform file ... done`).
 
-Safe validation steps performed (original waveform was restored after each
-test; no on-disk `/mnt/wfm` blob was modified):
+Measured zone-7 A2 timing for changed/full-screen updates:
 
-1. Reloaded the unchanged `400_B158...bin.gz` copy from `/mnt/us` via
-   `echo "reload <path>" > /proc/hwtcon/cmd`; kernel logged
-   `reload waveform file ... done`; A2/P2SW timings unchanged.
-2. Built-in waveform ID sweep (changed 300×300 update, one rep, temp zone 7):
-   INIT 0 ~1001 ms; DU 1 ~239 ms; GC16 2 ~428 ms; GL16 3 ~331 ms;
-   GLR16 4 ~334 ms; GLD16 5 ~1009 ms; **A2 6 ~145 ms**; DU4 7 ~1004 ms;
-   GCK16 8 ~1002 ms; GLKW16 9 ~1004 ms; GC16_PARTIAL 10 ~427 ms;
-   GCK16_PARTIAL 11 ~1003 ms; DUNM 12 ~1002 ms; **P2SW 13 ~144 ms**;
-   GCC16/GLRC16/GCCK16/GLRCK16 14–17 `r=-9` (unmapped/rejected);
-   AUTO 257 ~237 ms. A2 and P2SW are the fastest built-in modes; none faster.
-3. **P2SW custom frame count 10→9 (temp zone 7 only):** reloaded a modified
-   gzip copy; P2SW duration dropped **143.95 → 132.43 ms** (~8% faster);
-   A2/GC16/AUTO unchanged. Reloaded original afterwards.
-4. **A2 custom frame count 10→9 (temp zone 7 only):** reloaded a modified
-   copy; A2 duration dropped **143.79 → 131.34 ms** (~9% faster, ~7.6 Hz
-   theoretical); final GC16 ~425 ms; reloaded original afterwards and verified
-   `human_version` and A2 back to ~143 ms.
-5. **A2 custom frame count 10→8 (temp zone 7 only):** after visual check of the
-   9-frame test was clean, reloaded an 8-frame copy; A2 duration dropped to
-   **121.3–122.4 ms** (~14% faster than 10 frames, ~8.2 Hz theoretical); DU/GC16/
-   AUTO/P2SW unchanged; final GC16 ~426 ms; original reloaded afterwards and
-   verified. The white-page check after this test showed no significant
-   ghosting.
-6. **A2 custom frame count 10→7 (temp zone 7 only):** after the 8-frame
-   white-page check was clean, reloaded a 7-frame copy; A2 duration dropped to
-   **108.5 ms** (~25% faster than 10 frames, ~9.2 Hz theoretical); DU/GC16/AUTO/
-   P2SW unchanged; final GC16 ~428 ms; original reloaded afterwards. The
-   white-page check was visually clean.
-7. **A2 7-frame 1-minute stress test (temp zone 7 only):** with the 7-frame
-   waveform loaded, `eink_stress` ran continuous full-screen changed updates:
-   alternating 16×16 checkerboard (every pixel transitions each frame), 23 A2
-   frames followed by one full-screen AUTO cleanup (wave 257), matching the
-   production `eink_tune` 24-frame pattern. Result: **427 A2 updates + 18 AUTO
-   cleanups in 60 s**, 0 timeouts, 0 send failures; A2 107.2–113.3 ms
-   (avg 108.7 ms), AUTO cleanup 331–334 ms. Original waveform reloaded
-   immediately afterwards; final white-page GC16 ~425 ms. Visual check showed
-   **minor burn-in** (faint residual image) on the white page. Two additional
-   full-screen GC16 white refreshes cleared it completely. This was temporary
-   image retention rather than permanent damage.
-8. **A2 7-frame 2-minute stress test (temp zone 7 only):** reran the same
-   stress pattern for 120 s: **842 A2 updates + 36 AUTO cleanups**, 0 timeouts,
-   0 send failures; A2 107.5–113.3 ms (avg 110.2 ms), AUTO cleanup
-   331.8–336.6 ms (avg 333.8 ms). Original waveform reloaded at +122 s with no
-   `hwtcon` errors, followed by four full-screen GC16 white refreshes total
-   (two from the test script, one verification pass, one extra pass on request).
-   Visual check after the extra refresh was clean.
-9. **A2 7-frame 5-minute stress test (temp zone 7 only):** same stress pattern
-   for 300 s: **2101 A2 updates + 91 AUTO cleanups**, 0 timeouts, 0 send
-   failures; A2 107.2–117.6 ms (avg 110.3 ms), AUTO cleanup 330.9–336.9 ms
-   (avg 333.9 ms). Original waveform reloaded at 17:41:21; two full-screen GC16
-   white refreshes (~425 ms each) ran from the test script, then two additional
-   visible GC16 white flashes (~425 ms each) were issued on request. With four
-   GC16 passes total, the user confirmed the white page was clear.
-10. **A2 7-frame 5-minute smart-cleanup test (temp zone 7 only):** same
-    full-screen stress workload plus proposed cleanup policy: keep the 23 A2 +
-    1 AUTO pattern, add a **double GC16 pair every 500 A2 frames** (2 passes,
-    `wave=2 update_mode=1 flags=0`, full screen) and an **idle double GC16**
-    after 600 ms idle at burst end. GC16 was stock from the modified blob.
-    Result: **2197 A2 updates + 92 AUTO cleanups**, **4 periodic GC16 pairs +
-    1 idle pair = 10 GC16 passes** (426–430 ms each, avg 428.2 ms), 0 timeouts,
-    0 send failures; A2 avg 110.1 ms (107.4–115.9 ms), AUTO cleanup avg
-    333.6 ms. Original waveform reloaded at 17:59:21, then **one** final
-    full-screen GC16 white refresh (~425 ms). Visual check showed **very minor
-    burn-in**, much less than the baseline 5-minute run (which needed four GC16
-    passes to look clean). One extra full-screen GC16 white refresh cleared it
-    completely.
-11. **A2 7-frame 5-minute smart-cleanup 250-A2-interval test:** same harness
-    with `300 250 600` (periodic double-GC16 every 250 A2 frames). Result:
-    **2113 A2 updates + 84 AUTO cleanups**, **8 periodic GC16 pairs + 1 idle
-    pair = 18 GC16 passes**, 0 timeouts, 0 send failures. **Thermal confound:**
-    the panel warmed from temp 22/zone 7 to temp 25/zone 8 mid-run; GC16 passes
-    were ~428–431 ms in zone 7 and ~367–371 ms in zone 8 (avg 402.3 ms), AUTO
-    cleanup avg 319.8 ms, A2 avg 115.3 ms (range 107.3–124.7 ms). Because the
-    modified blob only shortens zone 7, zone 8 reverted to its stock A2 slot
-    (8 frames = 7 active + 1 zero) — active drive pulses stayed 7 in both zones,
-    but frame timing and GC16 length changed, so this was not a pure
-    constant-zone A/B. Original waveform reloaded at 18:07:13; one final
-    white-page GC16 was 366.4 ms (zone 8 timing). Visual check showed more
-    faint retention than the 500-A2 run; two extra zone-7 GC16 white passes
-    (~426 ms each, temp 23/zone 7) were needed before the user judged the page
-    clean. So this run did not meet the strict one-final-pass criterion and is
-    confounded by thermal zone drift; 250 is not confirmed better than 500.
+| A2 profile | Active drive pulses | Duration | Theoretical rate |
+|---|---:|---:|---:|
+| Stock 10-frame | 9 | ~143.8 ms | ~7.0 Hz |
+| 9-frame | 9 (zero hold removed) | ~131.3 ms | ~7.6 Hz |
+| **8-frame (KOReader profile)** | **8** | **~121–122 ms** | **~8.2 Hz** |
+| **7-frame (browser profile)** | **7** | **~108.5–110 ms** | **~9.1–9.2 Hz** |
 
-Test procedure for visual checks: after each waveform probe/stress stage, stop
-KOReader (do not let it redraw), keep the original waveform loaded, and run
-`/mnt/us/eink_white` (static helper: fills the framebuffer white and issues a
-full GC16 refresh, ~425 ms) so the panel is a uniform white page for inspecting
-ghosting/banding. Restart KOReader with `/sbin/start koreader` after inspection.
+P2SW (`13`) is ~143–144 ms; DU (`1`) ~237 ms; GC16 (`2`) ~425 ms zone 7 /
+~366 ms zone 8; AUTO (`257`) ~237 ms small / ~331–334 ms large; no built-in
+mode is faster than A2.
 
-Stress stages: 1, 2, 5 and 10 minutes of continuous full-screen A2 updates with
-a 24-frame AUTO cleanup pattern, each followed by original-waveform reload,
-white-page GC16 and visual check. The 1-minute stage produced minor temporary
-burn-in that cleared after two extra GC16 refreshes; the 2-minute stage was
-clean after four GC16 refreshes total; the 5-minute stage (2101 A2 updates,
-0 timeouts) was also clean after four GC16 refreshes total. The smart-cleanup
-5-minute retest completed with 0 timeouts and left a white page after one final
-GC16; visual check showed very minor retention (much less than baseline) and
-one extra GC16 white refresh cleared it completely. The 250-A2 interval retest
-also completed with 0 timeouts but crossed from temp zone 7 to zone 8 mid-run;
-it needed two extra zone-7 white passes before looking clean, so 250 is not
-confirmed better than 500. The 10-minute stage is optional/not yet run.
-The stress pattern (every pixel transitioning on every frame) is far harsher
-than normal browser/text use; if retention grows with duration rather than
-clearing after recovery refreshes, stop and do not promote 7 frames.
+Stress testing (isolated `/dev/fb0`, full-screen alternating checkerboard,
+23 A2 updates + 1 AUTO cleanup per 24-frame cycle, all 0 timeouts/send failures):
 
-Safety caveats for custom waveform frames: shortening A2 removes active drive
-pulses after 9 frames and can leave incomplete pigment migration, ghosting, DC
-imbalance or retention. The 10→9/10→8/10→7 white-page checks were visually
-clean; the 7-frame baseline 1/2/5-minute stages were clean after extra GC16
-refreshes; the 250-A2 smart-cleanup retest (which drifted through temp zone 8)
-needed two extra zone-7 GC16 passes before looking clean. Tests touched temp
-zone 7 (and, via temperature drift during a run, stock zone 8 timing); the
-modified waveform is **not
-active** in normal use. Do not mirror the 7-frame count to colder zones without
-testing them (viscosity/retention risk); pushing to 6 frames, applying across
-all temp zones, and integrating with `eink_tune` (with easy rollback to the
-original blob) wait for the smart-cleanup check and further staged tests.
+- **7-frame:** 1 min = 427 A2 (avg 108.7 ms); 2 min = 842 A2 (avg 110.2 ms);
+  5 min = 2101 A2 (avg 110.3 ms). Temporary retention appeared under this extreme
+  pattern and always cleared with extra GC16 passes (1-min needed two extra;
+  2/5-min were clean after four GC16 white passes total). Smart-cleanup runs
+  with double-GC16 every 500 A2 + idle double-GC16 reduced retention to very
+  minor; 250-A2 interval was confounded by temp zone 7→8 drift and was not
+  confirmed better than 500. Full-panel GC16 every 24 during active video was
+  rejected separately (black flashes and worse stacking).
+- **8-frame:** 1 min = 393 A2 (avg 120.99 ms, range 118.95–124.09 ms) + 17 AUTO
+  cleanups. The single final GC16 left only a squint-level trace that cleared
+  with one extra GC16, much gentler than 7-frame. 8-frame is therefore the
+  KOReader candidate and is not expected to need smart cleanup hooks in normal
+  reading use. (Started temp 23/zone 7, warmed to 25/zone 8 during the run.)
 
-### Scoped waveform profiles for final integration
-
-Profiles generated from the real `400_B158` blob with
-`browser112/make_waveform_profiles.py` (the vendor `.wbf` blob itself is never
-committed to the repo; only frame-count bytes are edited, data blocks are
-unchanged):
+Scoped profiles generated with `browser112/make_waveform_profiles.py` from the
+real blob (only frame-count bytes edited; vendor `.wbf` is not committed):
 
 - **`/mnt/us/browser112/400_B158_browser.bin.gz`** (md5
-  `4ce3349d74cdfec68896a662bacef844`): A2 only.
-  - zone 7 A2: 10→7 frames (7 active pulses, no zero hold, ~108–110 ms)
-  - zones 8+ A2: 8→7 frames (remove trailing zero hold; active stays 7)
-  - colder zones A2: remove trailing zero hold only (active pulses unchanged)
-  - all other modes/zones unchanged (GC16 cleanup remains stock)
+  `4ce3349d74cdfec68896a662bacef844`): A2 only — zone 7 10→7 (7 active, no zero
+  hold); zones 8+ 8→7 (zero-hold trim, active stays 7); colder zones zero-hold
+  trim only (active unchanged); all other modes stock.
 - **`/mnt/us/browser112/400_B158_koreader.bin.gz`** (md5
-  `357285fbf7a01c13a33e545c7db7de2a`):
-  - zone 7 A2: 10→8 frames (8 active pulses, no zero hold, ~121 ms)
-  - zones 8+ A2: 8→7 (zero-hold trim only; 7 active); colder zones A2:
-    zero-hold trim only (active pulses unchanged)
-  - trailing zero-hold trim on normal modes DU, GC16, GL16, GLR16, GCK16,
-    GLKW16, GC16_PARTIAL, GCK16_PARTIAL, DUNM in all populated zones
-    (e.g. zone 7 GC16 34→33, DU 18→17); INIT, P2SW and placeholder slots left
-    stock.
+  `357285fbf7a01c13a33e545c7db7de2a`): zone 7 A2 10→8 (8 active, no zero);
+  zones 8+ A2 zero-hold trim (7 active); colder zones A2 zero-hold trim only;
+  plus trailing zero-hold trim on DU, GC16, GL16, GLR16, GCK16, GLKW16,
+  GC16_PARTIAL, GCK16_PARTIAL, DUNM across populated zones (e.g. zone 7 GC16
+  34→33, DU 18→17). INIT, P2SW and placeholder slots stay stock.
 - **`/mnt/us/browser112/400_B158_stock.bin.gz`** (md5
-  `9d31c37a4cf7bb355f497b0a480fddf3`): unmodified original copy for rollback.
+  `9d31c37a4cf7bb355f497b0a480fddf3`): unmodified original for rollback.
 
-8-frame zone-7 stress result (1 minute, same full-screen checkerboard, 23 A2 +
-1 AUTO cleanup pattern): **393 A2 + 17 AUTO cleanups**, 0 timeouts; A2 avg
-**120.99 ms** (118.95–124.09 ms). The single final GC16 left only an extremely
-minor squint-level trace that cleared with one extra GC16, versus 7-frame
-needing two extra passes. (Started temp 23/zone 7 and warmed to 25/zone 8; late
-setup used stock zone-8 timing.) 8-frame therefore looks suitable for the
-KOReader profile without needing smart cleanup hooks in normal reading use.
+All three files are uploaded and each reload was accepted (`reload waveform file
+... done`). Production currently still uses the stock waveform; boot/browser
+profile-switching lifecycle is not wired yet.
 
-All three files were uploaded to `/mnt/us/browser112/` and each reload command
-was accepted (`reload waveform file ... done`); production remains on the stock
-waveform until the boot/browser profile-switching lifecycle is wired and
-tested.
+Test procedure for visual checks: after a waveform probe/stress stage, stop
+KOReader (do not let it redraw), keep the original waveform loaded, and run
+`/mnt/us/eink_white` (static helper: fills the framebuffer white and issues a
+full GC16 refresh, ~425 ms zone 7 / ~366 ms zone 8) so the panel is uniform
+white for inspecting ghosting/banding. Restart KOReader with
+`/sbin/start koreader` after inspection.
+
+Safety caveats: shortening A2 removes active drive pulses in zone 7 (10→8/7) and
+can leave incomplete pigment migration, ghosting, DC imbalance or retention;
+colder zones must keep their active pulse counts. The on-disk `/mnt/wfm` blob is
+untouched, original/stock copy is available for rollback, and the modified
+profiles are not active outside controlled tests until lifecycle integration.
+6-frame A2 cuts 3 of 9 active pulses and was not tested/adopted.
 
 ## Browser video artifact diagnosis and cleanup policy
 
@@ -438,26 +345,36 @@ of the waveform frame-count experiments:
 
 ## Video benchmark results
 
-Source: full 3:39 Bad Apple; test clip badapple WebM, 616×462, 60 fps VP8/Vorbis.
-`w=308` CSS at DSF=2 = 616×462 physical; `w=616` CSS = 1232×924 physical.
+Test media: Bad Apple WebM, 616×462, **30 fps** VP8/Vorbis; `w=308` CSS at
+DSF=2 = 616×462 physical; `w=616` CSS = 1232×924 physical. Chromium bench runs
+used `bench.html` with `requestAnimationFrame`, `requestVideoFrameCallback` and
+`getVideoPlaybackQuality` logging; panel update counts came from `eink_tune`
+trace.
 
-| Setup | Video updates | rAF | Decoder |
-|---|---:|---:|---:|
-| flags stuck=1, half-width, AUTO | 1 / 10 s (6 total SENDs) | 32.5 fps | 458 / 234 dropped |
-| flags=0, half-width, AUTO | 42 / 9.26 s (4.5/s) | 43.8 fps | 516 / 174 |
-| flags=0, half-width, A2 | 104 / 11.12 s (9.4/s) | 36.9–40.5 fps | ~500–523 / ~215–228 |
-| flags=0, half-width, DU | 58 / 9.46 s (6.1/s) | 36.9 fps | 483 / 197 |
-| flags=0, half-width, DU4 | 10 / 10.24 s (1.0/s) | 37.1 fps | 457 / 157 |
-| flags=0, full-width, A2 | 37–48 / ~10 s (varying) | 9.0–9.5 fps | 490–500 / ~309–371 dropped |
-| flags=0, idle page | no video updates | 56–61 fps | — |
+Current old-vs-new A2 comparison (15 s half-width clip):
 
-With cleanup enabled, burst rate is slightly lower (a 330 ms AUTO frame every 24
-fast frames), roughly ~8.1 panel updates/s in steady state, in exchange for
-grayscale snap-back and less A2 ghosting.
+| Setup | Panel/Chrome updates | A2 median interval | Chrome rAF / video frames (dropped) |
+|---|---:|---:|---|
+| Stock waveform, half-width A2 | 114 / 15.1 s = **7.55/s** | **142.9 ms** | 55 fps; 450 (18 dropped) |
+| 7-frame zone-7 A2, half-width | 131 / 15.06 s = **8.70/s** | **107.9 ms** | ~48 fps; 443 (70 dropped) |
+| DU (`1`), half-width | 83 DU / 15.0 s = **5.5/s** + 3 AUTO | ~237 ms mode | ~52 fps; 444 (32 dropped) |
+| AUTO (no A2 override), half-width | 65 / 15.05 s = **4.32/s** | ~236 ms avg | ~53 fps; 444 (24 dropped) |
+| A2 `CLEAN_EVERY=8`, half-width (zone 8 timing) | 108 A2 + 16 clean / 15 s = **8.26/s** | ~120 ms | ~51 fps; 435 (41 dropped) |
+| Stock full-width A2 | 83 / 15.0 s = **5.53/s** | 156 ms median | ~9 fps; 439 (295 dropped) |
 
-Half-width video is panel-limited at A2 (~9 updates/s) while Chromium can loop
-at ~37–44 fps. Full-width is **Chromium software-compositing/raster-limited**
-at ~9 fps; changing panel waveform has little effect on full-width rAF.
+- Half-width video is panel-limited at A2; the 7-frame waveform increases
+  panel update throughput ~15% in this run, while Chrome-side dropped frames
+  vary run-to-run.
+- Full-width video is **Chromium software-compositing/raster-limited** (~9 fps);
+  changing panel waveform has little effect.
+- Re-encoding the clip to true **9 fps** (`BadApple_9fps_test.webm`) made motion
+  slightly smoother but left the moving-edge ghosting essentially unchanged.
+- A2 video shows stacked random-frame fragments/ghosts; DU removed stacked
+  fragments but was slower; neither waveform length nor 9 fps matching removed
+  the moving-edge ghosting (see artifact diagnosis below).
+- With production cleanup, periodic `clean-nth` remains partial AUTO on the
+  video rect every 24 fast frames; idle/union cleanup is full-panel GC16
+  `umode=1`.
 
 ### Full-width Chromium profiling
 
@@ -498,7 +415,7 @@ text scroll is Chromium paint-bound (~1.1–1.4 s/frame), not panel-bound.
 34.2 fps) while large updates used A2 (`257->6`). Optional; default remains A2
 for all ≥100k px.
 
-## Ruled out / not adopted
+## Ruled out / not adopted / staged
 
 - **Xorg/fbdev copy or ShadowFB:** no ShadowFB, direct 8-bit Y8 mapping; Xorg +
   awesome <5% CPU. Patching `mtk_drv.so` or FBInk will not change browser
@@ -527,68 +444,58 @@ for all ≥100k px.
   IGL's wait thread serializes them; a custom updater would be needed for that
   specific UI/compositor case. It does not raise single-rect full-frame rate.
   IGL itself has no poll/env tunable and is event-driven.
-- **Custom waveform LUT / shortened drive phases:** validated for one frame
-  (A2 10→9 frames gives 131 ms; P2SW 10→9 gives 132 ms) via a reloaded gzip
-  copy; not active in production. The active on-disk `/mnt/wfm` blob was never
-  modified and original reload was verified. Truncating frames risks
-  incomplete pigment migration, ghosting, DC imbalance and retention; only
-  temp zone 7 was tested. Short-burst checks and 1/2-minute stress checks
-  cleared visually after extra GC16 refreshes, but temporary retention is real
-  under extreme full-screen stress and should be managed with cleanup passes.
+- **Aggressive waveform shortening:** 7-frame zone-7 A2 (~108–110 ms) is the
+  browser profile and 8-frame (~121 ms) the KOReader profile; profiles are
+  generated and reload-verified but not active in production yet. 6-frame A2
+  and cold-zone active-pulse cuts were not adopted; temporary retention under
+  extreme stress is real and managed with GC16 cleanup passes. See waveform
+  section above for profiles, stress data and rollback.
 - **Temporal blending / perceptual smoothing:** not implemented or visually
   evaluated; needs a human viewing test and risks extra ghosting.
 - **Background timer cleanup:** not implemented; cleanup runs on the next
-  SEND/damage to avoid marker races with IGL.
+  SEND/damage to avoid marker races with IGL. Browser-exit residue without a
+  following damage update can remain until the next interaction/cleanup.
 
-## Current expectations and next steps
+## Current state and next steps
 
-- Idle/static page: ~60 fps rAF loop, no panel refresh when nothing changes.
-- Small updating region 616×462: Chromium loop ~37–44 fps; with A2 panel refreshes
-  ~6.5–7 times/s at the current ~143 ms floor (~8.5–9/s at earlier ~115 ms
-  measurements); with DU ~4.2/s; with AUTO ~3/s depending on size. A tiny
-  *changed* rect still takes ~143 ms; only unchanged/void updates return in
-  ~25 ms.
-- Full-width video 1232×924 at DSF=2: Chromium ~9–9.5 fps (software
-  compositing/raster bound); panel A2 ~4–5 updates/s in those runs; DSF=1
-  reaches ~11.85 fps at same physical pixels but needs UI scaling work.
-- **Video artifact policy:** active A2 video has moving-edge ghosting that is
+- **Production browser config:** `eink_tune.so` (md5
+  `a2aaefed8031405774d21b05c65d638d`) with `EINK_TUNE_WAVE_PARTIAL=6`,
+  `EINK_TUNE_MIN_AREA=100000`, `EINK_TUNE_IDLE_WAVE=2`,
+  `EINK_TUNE_IDLE_FULL=1`, `EINK_TUNE_IDLE_UMODE=1`; `x.conf` md5
+  `4229df03bfa3b225032787229f80e4ea`; `chrome112.sh` md5
+  `3515cc3fb1b041ca7e26226fd20233fe` with restore-pages bubble fix. Production
+  waveform is still the stock `400_B158_HLD801_ED068KC5C6_TC`; optimized
+  profiles are staged under `/mnt/us/browser112/` and not yet wired into boot or
+  `browser112.sh`.
+- **Cleanup behavior:** active video periodic cleanup stays partial AUTO on the
+  video rect every 24 fast frames; idle/union cleanup is one full-panel GC16
+  `umode=1`, which clears paused-frame ghosting and tab-bar residue. Full-panel
+  GC16 during active video is rejected (black flash every ~3 s, worse stacking).
+- **Video artifact policy:** active A2 video has moving-edge ghosting
   independent of waveform length, refresh mode (A2/AUTO/DU) and 9 fps matching;
-  DU removes stacked random-frame fragments but is slower. Full-panel GC16
-  (`umode=1`) on idle/union clears paused-frame and tab-bar residue; no
-  background timer yet, so exit/stop residue without a following damage update
-  may still remain until the next interaction or cleanup.
-- Source-level options still open (require Chromium rebuild): Gray8/I420→Y
-  direct video path, `use_thin_lto`/official build/PGO/`arm_use_thumb=false`.
-- H.264/AAC MP4 support requires rebuild with `proprietary_codecs=true`,
-  `ffmpeg_branding="Chrome"` (not done; test video is WebM VP8/Vorbis).
-- A2 is 1-bit monochrome; use `EINK_TUNE_WAVE_PARTIAL=1` (DU) or
-  `EINK_TUNE_WAVE_MED=1` + `EINK_TUNE_LARGE_AREA=400000` for grayscale medium
-  rects if A2 looks too harsh.
-- Test media lives at `/mnt/us/videos/`:
-  `BadApple_full_960x720_60fps_H264_AAC.mp4`,
-  `BadApple_full_616x462_30fps_VP8_Vorbis.webm`, and `player.html`.
-  Temporary 9 fps test clip: `BadApple_9fps_test.webm`.
-- Scoped waveform profiles generated and reload-tested on device:
-  `400_B158_browser.bin.gz` (7-frame zone-7 A2), `400_B158_koreader.bin.gz`
-  (8-frame zone-7 A2 + mild zero-hold trims), `400_B158_stock.bin.gz` fallback;
-  generator `browser112/make_waveform_profiles.py`. Not yet wired into
-  boot/`browser112.sh` lifecycle; production still stock.
-- Custom waveform experiments: A2 10→9 (~131 ms), 10→8 (~122 ms) and 10→7
-  (~108 ms) short-burst checks were visually clean. Baseline 7-frame 1/2/5-min
-  stress tests showed temporary retention clearing with extra GC16 passes; the
-  5-min smart-cleanup retest (double GC16 every 500 A2 frames + idle double
-  GC16) completed with 2197 A2 updates, 10 GC16 passes, 0 timeouts, original
-  waveform restored and one final white GC16; it left only very minor retention
-  versus baseline (which needed four GC16 passes), and one extra GC16 white pass
-  cleared it completely. The 250-A2 interval retest completed (2113 A2, 18
-  GC16 passes, 0 timeouts) but crossed temp zones 7→8 mid-run, so its result
-  needs care and it did not beat 500 cleanly (needed two extra zone-7 white
-  passes vs one for 500). Keep 500 as the working cleanup interval rather than
-  locking 250 in; optionally do one controlled zone 7+8 rerun if needed. Next:
-  validate 6 frames (short → 1 min → 2 min) with the 500 policy — note zone 8
-  drift would otherwise fall back to its stock 7-active-pulse A2, so a 6-frame
-  test blob must include zone 8 (8→6 removes zero hold + one active pulse) or
-  conditions must stay in zone 7. Only warmer temp zones after checking their
-  layouts; do not blindly copy zone 7 to colder zones. Cleanup integration
-  should fit `eink_tune`'s existing timer/streak state; full-update GC16 flashes
-  are more visible than AUTO 257 in real use.
+  DU removes stacked random-frame fragments but is slower. Static/paused frames
+  are pixel-correct in the X framebuffer; residual ghosting is in the panel and
+  cleared by idle full-panel GC16 `umode=1`.
+- **Idle static page:** ~60 fps rAF loop, no panel refresh when nothing changes.
+- **Small updating region 616×462:** Chromium loop ~37–55 fps; A2 panel refreshes
+  ~7/s at stock ~143 ms, ~8.2/s with 8-frame zone-7 profile, ~9.2/s with 7-frame
+  zone-7 profile; DU ~5/s; AUTO ~4/s depending on size. A tiny *changed* rect
+  still takes the full waveform time; only unchanged/void updates return in
+  ~25 ms.
+- **Full-width video 1232×924 at DSF=2:** Chromium ~9–9.5 fps (software
+  compositing/raster bound); DSF=1 reaches ~11.85 fps at same physical pixels
+  but needs UI scaling work.
+- **Next:** wire scoped waveform switching into `browser112.sh` (load
+  `400_B158_browser.bin.gz` before X/Chromium, restore
+  `400_B158_koreader.bin.gz` on exit; load KOReader profile at boot) with tests
+  for normal browser launch/restore popup, KOReader page turns, reboot/fallback
+  and zone 7↔8 drift. Optionally add background timer cleanup for browser-exit
+  residue; clean temporary test files after verification.
+- Source-level options open (require Chromium rebuild): Gray8/I420→Y direct
+  video path, `use_thin_lto`/official build/PGO/`arm_use_thumb=false`; H.264/AAC
+  MP4 requires `proprietary_codecs=true`/`ffmpeg_branding="Chrome"` (deferred).
+- A2 is 1-bit monochrome; `EINK_TUNE_WAVE_PARTIAL=1` (DU) or `WAVE_MED=1` +
+  `LARGE_AREA=400000` remain available for grayscale medium rects if desired.
+- Test media: `/mnt/us/videos/BadApple_full_960x720_60fps_H264_AAC.mp4`,
+  `BadApple_full_616x462_30fps_VP8_Vorbis.webm`, `player.html`, plus temporary
+  `BadApple_9fps_test.webm`.
