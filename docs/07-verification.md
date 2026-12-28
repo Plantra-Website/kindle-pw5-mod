@@ -24,6 +24,9 @@ Files changed, backups and rollback procedures are in
 
 - [x] Root SSH on port 22 works early after boot:
   `ssh -p 22 root@<kindle-ip>` (replace with the Kindle's DHCP address).
+- [x] Rootfs stays writable across reboots: `grep ' / ' /proc/mounts` shows
+      `/dev/root` mounted `rw`; `/etc/upstart/system.conf` uses
+      `mount -o rw,remount /` under `#Mounting root RO` (section 1.2.4).
 - [x] Login output is clean (no NOTICE/ERROR banner; `wc -c /etc/motd` == 0).
 - [x] After reboot: `reader.lua` running at ~20–21 s uptime, no `Xorg`/`awesome`.
       Original snapshot `MemAvailable` ≈ 223 MB; current 2026-12-27 idle check

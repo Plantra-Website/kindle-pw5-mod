@@ -6,7 +6,7 @@
 
 ## In this document
 - **1.1** Goal and what changes — read this first
-- **1.2** Boot chain changes — splash, X trigger, jobman/setup chain
+- **1.2** Boot chain changes — splash, X trigger, jobman/setup chain, persistent rw rootfs
 - **1.3** Early KOReader hook, RAM saver and SSH — boot hook, watchdog/stock fallback, fastboot patch, SSH cleanup, motd
 - **1.4** Reference — verified results and gotchas
 
@@ -79,6 +79,31 @@ Backup: `/etc/upstart/system_setup_after_shpm.conf.bak-nojobman`.
 With that, the boot chain is `system_setup` → `system_setup_after_shpm` → `lab126`
 and jobman is out of the path. If you ever need jobman back, rename the file
 back and drop the `start on` line.
+
+### 1.2.4 Keep the rootfs writable at boot
+
+Stock boot mounts `/` writable during early setup and then remounts it
+read-only from the `system` upstart job's `post-start` block. This unit had that
+final remount changed to `rw`, so `/dev/root` stays writable for the whole
+uptime and `mntroot rw` is a no-op.
+
+File: `/etc/upstart/system.conf` (exact copy in
+`device/etc/upstart/system.conf`), `post-start` block around line 216:
+
+```diff
+   #Mounting root RO
+-  mount -o ro,remount /
++  mount -o rw,remount /
+```
+
+The earlier `mount -o rw,remount /` lines in the same file (the pre-start setup
+and the `OTATimeStamp` stamping block) are stock. The edit is only the final
+remount under `#Mounting root RO`. Shutdown still runs `mntroot ro` as stock;
+on the next boot `system.conf` leaves `/` mounted `rw` again.
+
+Verify with `grep ' / ' /proc/mounts` — it should show `/dev/root` mounted `rw`.
+To restore stock read-only behavior see `docs/14-recovery-and-rollback.md`
+section 14.4.9.
 
 ## 1.3 Early KOReader hook, RAM saver and SSH
 

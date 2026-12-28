@@ -23,6 +23,7 @@ Rootfs (this unit stays `rw`; stock units need `mntroot rw`):
 - `/etc/upstart/x.conf` — `start on manual_x`; `eink_tune` preload + cleanup env; unsets `LD_PRELOAD` in stock mode
 - `/etc/upstart/bootguard.conf` — last-resort stock-X fallback if `/mnt/us` hook never runs
 - `/etc/upstart/system_setup_after_shpm.conf` — added `start on started system_setup`
+- `/etc/upstart/system.conf` — post-start final remount changed `ro` → `rw` so `/` stays writable; exact copy in `device/etc/upstart/system.conf`
 - `/etc/upstart/jobman_recovery.conf` → `.disabled`
 - `/etc/upstart/koreader-ssh.conf` / `koreader-sshd.conf` → `.disabled`
 - `/etc/upstart/splash` — splash functions stubbed
@@ -60,6 +61,7 @@ User store (`/mnt/us`, always writable):
 | `/mnt/us/koreader/koreader.sh` | `/mnt/us/koreader/koreader.sh.bak-fastboot`; `/mnt/us/koreader/koreader.sh.bak-before-stored-fix` |
 | `/mnt/us/koreader/patches/*` | `/var/local/koreader-ux-backup/patches/`; pre-boot-hardening copies for `exit-reboot` in `/mnt/us/backups/pre-boot-hardening/` |
 | `/etc/upstart/koreader.conf`, `/etc/upstart/x.conf` | `/mnt/us/backups/pre-boot-hardening/{koreader.conf,x.conf}`; repo `device/` tree |
+| `/etc/upstart/system.conf` | Repo `device/etc/upstart/system.conf`; stock line is `mount -o ro,remount /` under `#Mounting root RO` (no on-device stock backup) |
 | `/mnt/us/koreader/settings.reader.lua` | `/var/local/koreader-ux-backup/settings.reader.lua`, `settings.reader.lua.bak` |
 | `/mnt/us/koreader/settings/gestures.lua` | `/var/local/koreader-ux-backup/settings/`, `/var/local/koreader-ux-backup/gestures/` |
 | `/mnt/us/koreader/history.lua` | `/var/local/koreader-ux-backup/history.lua` |
@@ -185,6 +187,20 @@ used for post-ready exit/crash and for manual recovery. The stock UI shows a
 blank/white screen for roughly 1–2 minutes after boot before `KPPMainApp` maps.
 If Jobman is installed/enabled, the hook defers to it or hands off
 `/mnt/us/JOBMAN_RECOVERY` to Jobman's recovery menu.
+
+### 14.4.9 Restore stock read-only rootfs boot behavior
+
+This unit's `/etc/upstart/system.conf` has the final root remount changed from
+`ro` to `rw` so the rootfs stays writable (`docs/01-fast-boot-and-ssh.md`
+section 1.2.4). To restore stock read-only behavior:
+
+1. Edit `/etc/upstart/system.conf`.
+2. In the `system` job's `post-start` block, under `#Mounting root RO`, change
+   the final line from `mount -o rw,remount /` to `mount -o ro,remount /`. Leave
+   the earlier `mount -o rw,remount /` lines (pre-start setup and OTATimeStamp
+   stamping) unchanged.
+3. `sync`, reboot, and verify `grep ' / ' /proc/mounts` shows `/dev/root`
+   mounted `ro`. Future rootfs edits then need `mntroot rw` again.
 
 ## 14.5 Notes
 

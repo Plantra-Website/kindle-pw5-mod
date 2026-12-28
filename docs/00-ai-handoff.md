@@ -71,7 +71,7 @@ not contain Amazon firmware, the jailbreak, credentials or books.
 | Access | Jailbroken root SSH on **TCP 22** (default SSH port) via KOReader's bundled `dropbear` (root password set on device, not in repo) |
 | Network | Wi-Fi DHCP address (use `<kindle-ip>` in examples; IP can change); SSH on default TCP port 22 (older revisions used `3344`) |
 | KOReader | `v2026.07.1` at `/mnt/us/koreader` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09` on 2026-12-26 per `version.log`; `2-kindle-*` patches preserved) |
-| Rootfs | This unit is configured to stay writable (`/dev/root` mounts `rw`); stock units are read-only by default — run `mntroot rw` before editing `/etc`, `/usr`, `/var/local`; `sync` before reboot |
+| Rootfs | This unit stays writable (`/dev/root` mounts `rw`) because `/etc/upstart/system.conf` keeps the final remount as `mount -o rw,remount /` instead of stock `ro` (see `docs/01-fast-boot-and-ssh.md` section 1.2.4); stock units are read-only by default — run `mntroot rw` before editing `/etc`, `/usr`, `/var/local`; `sync` before reboot |
 | Storage | `/dev/root` ext3 ~97% full (~16 MB free); `/mnt/us` `fuse.fsp` ~25 GB free; `/var/local` ~70 MB used / ~853 MB free, 8% used (measured 2026-12-27) |
 | Browser chroot | `/var/local/browser112` is a mountpoint for a 1 GiB ext4 loop image at `/mnt/us/browser112.img` (mounted at boot by `koreader.conf`), freeing `/var/local` for rootfs-needed files. Chroot image uses ~366 MB / ~562 MB free, 39% used (measured 2026-12-27; main `chrome-profile` kept) |
 | `device/` tree | Exact copies of edited files; `device/etc/upstart/koreader.conf` → `/etc/upstart/koreader.conf`; `settings.reader.lua` has `device_id` redacted |
