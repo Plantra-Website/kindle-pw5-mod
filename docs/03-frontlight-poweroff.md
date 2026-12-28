@@ -80,7 +80,9 @@ Note: verify the screen-blank behavior on your unit; FBInk path/fallback and
 Persistence:
 
 - File `/mnt/us/frontlight.conf` contains `"<warmth> <brightness>\n"` in sysfs
-  raw units (e.g. current `0 1876` = warmth 0, brightness 1876).
+  raw units (e.g. `0 0` = both off, or `0 1876` = warmth 0, brightness 1876).
+  The patch does not force a startup value; whatever is in sysfs stays until
+  changed.
 - It is written only when a slider change alters the values; the patch does
   **not** restore or force any value at KOReader startup. Whatever is in sysfs
   stays there until changed.

@@ -6,19 +6,23 @@
 --   * the house icon in the folder browser opens Home (X on Home shows folders)
 --   * missing/deleted files and non-book extensions are hidden from Home
 
-local ReaderUI = require("apps/reader/readerui")
 local FileManager = require("apps/filemanager/filemanager")
 local FileManagerHistory = require("apps/filemanager/filemanagerhistory")
 local lfs = require("libs/libkoreader-lfs")
 local _ = require("gettext")
 
-local orig_showFileManager = ReaderUI.showFileManager
-function ReaderUI:showFileManager(file, selected_files)
-    orig_showFileManager(self, file, selected_files)
-    if G_reader_settings:readSetting("start_with") == "history" then
-        if FileManager.instance and FileManager.instance.history then
-            FileManager.instance.history:onShowHist()
-        end
+-- Do NOT require apps/reader/readerui here: that eagerly loads the whole reader
+-- stack even for a start_with = "history" boot. FileManager:onShowingReader()
+-- closes the FileManager while a book is open, so returning from a book calls
+-- FileManager:showFiles(); wrap that to reopen History/Home when ReaderUI is
+-- loaded. (Initial boot is handled by reader.lua's start_with == "history" path.)
+local orig_showFiles = FileManager.showFiles
+function FileManager:showFiles(path, focused_file, selected_files)
+    orig_showFiles(self, path, focused_file, selected_files)
+    if G_reader_settings:readSetting("start_with") == "history"
+            and package.loaded["apps/reader/readerui"]
+            and FileManager.instance and FileManager.instance.history then
+        FileManager.instance.history:onShowHist()
     end
 end
 

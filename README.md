@@ -21,7 +21,8 @@ material, not required reading.
 
 **What it does now:**
 
-- Boots straight into KOReader in ~20–21 s with no Amazon home or X server.
+- Boots straight into KOReader in ~20–21 s (actual UI shown + 1 s settle, as of 2026-12-28) with no Amazon home or X server.
+- Builds and loads a fast userstore path: pure-Lua/data bind mounts from `/mnt/base-us` plus a git-rev–keyed `/var/local` ext3 cache for `libs/common`.
 - Brings up root SSH on port 22 very early during boot.
 - Gives KOReader a Kindle-like Home/History screen, Quick settings shade, sysfs
   frontlight and working Exit → Power off/Reboot.

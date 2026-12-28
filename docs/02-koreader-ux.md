@@ -26,6 +26,12 @@ The frontlight, poweroff and sleep patches are described in
 
 ### 2.2.1 `2-kindle-home.lua` — History as Home
 
+The patch deliberately does **not** require `apps/reader/readerui` at boot
+(that loaded the whole reader stack even for a History/FileManager start). It
+patches FileManager/FileManagerHistory at boot and wraps
+`FileManager:showFiles()`; when ReaderUI is loaded later and FileManager is
+reopened after closing a book, History/Home is shown again.
+
 When `settings.reader.lua` has `start_with = "history"`:
 
 - History grid is presented as **Home / Recently read** (title override in
@@ -51,7 +57,8 @@ When `settings.reader.lua` has `start_with = "history"`:
 Replaces the stock frontlight dialog by overriding `Device.showLightDialog`.
 The patch file is now a tiny lazy loader: it loads the full widget implementation
 (`kindle-quicksettings-impl.lua`) only on the first call, avoiding ~27 widget
-module requires during boot.
+module requires during boot. If loading fails it shows an InfoMessage instead of
+throwing a Lua error.
 
 Panel contents (based on KOReader's `frontlightwidget.lua` v2024.11):
 

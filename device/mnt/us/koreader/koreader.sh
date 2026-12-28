@@ -263,7 +263,7 @@ if [ "${STOP_FRAMEWORK}" = "no" ] && [ "${INIT_TYPE}" = "upstart" ]; then
             export PILLOW_SOFT_DISABLED="yes"
         fi
         # NOTE: We don't need to sleep at all if we've already SIGSTOPped awesome ;)
-        if [ "${NO_SLEEP}" = "no" ] && [ "${AWESOME_STOPPED}" = "no" ]; then
+        if [ "${NO_SLEEP}" = "no" ] && [ "${AWESOME_STOPPED}" = "no" ] && [ "${KOREADER_FASTBOOT}" != "1" ]; then
             # NOTE: Leave the framework time to refresh the screen, so we don't start before it has finished redrawing after collapsing the title bar
             usleep 250000
             # NOTE: If we were started from KUAL, we risk getting a list item to popup right over us, so, wait some more...
@@ -275,9 +275,10 @@ if [ "${STOP_FRAMEWORK}" = "no" ] && [ "${INIT_TYPE}" = "upstart" ]; then
         fi
 
         # Murder a few services to reclaim some RAM...
-        # [boot-time patch] do this asynchronously so boot does not block on upstart
-        # while stock services are still starting; reader.lua starts immediately.
-        ( for job in ${TOGGLED_SERVICES}; do stop "${job}" >/dev/null 2>&1; done ) &
+        # [boot-time patch] Stop asynchronously so boot does not block on
+        # upstart; koreader-early-stop.conf catches children that lab126 starts
+        # after this point.
+        ( for job in ${TOGGLED_SERVICES}; do /sbin/stop --no-wait "${job}" >/dev/null 2>&1; done ) &
     fi
 fi
 
@@ -303,7 +304,7 @@ if [ "${FROM_KUAL}" = "yes" ]; then
 fi
 
 # we keep at most 500KB worth of crash log
-if [ -e crash.log ]; then
+if [ -e crash.log ] && [ "$(ls -l crash.log | awk '{print $5}')" -gt 500000 ]; then
     tail -c 500000 crash.log >crash.log.new
     mv -f crash.log.new crash.log
 fi
@@ -352,7 +353,7 @@ fi
 if [ "${STOP_FRAMEWORK}" = "no" ] && [ "${INIT_TYPE}" = "upstart" ]; then
     # Resume the services we murdered
     for job in ${TOGGLED_SERVICES}; do
-        start "${job}"
+        /sbin/start "${job}"
     done
 
     # Depending on the FW version, we may have handled things in a few different manners...

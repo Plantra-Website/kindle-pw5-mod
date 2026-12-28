@@ -10,7 +10,15 @@ local QuickSettings
 -- the quick settings shade; load the widget implementation on first use.
 Device.showLightDialog = function(self)
     if not QuickSettings then
-        QuickSettings = dofile(impl_path)
+        local ok, mod = pcall(dofile, impl_path)
+        if not ok or type(mod) ~= "table" then
+            local InfoMessage = require("ui/widget/infomessage")
+            UIManager:show(InfoMessage:new{
+                text = "Quick settings failed to load:\n" .. tostring(mod),
+            })
+            return
+        end
+        QuickSettings = mod
     end
     UIManager:show(QuickSettings:new{})
 end

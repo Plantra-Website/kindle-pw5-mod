@@ -75,18 +75,14 @@ before trying anything on the device.
 
 ## 5. System / reliability / security
 
-- **Boot-time and service audit (deep dive done 2026-12-27)**
-  - Optimized: deferred `/mnt/us` tmp cleanup, lazy browser image mount, raw
-    waveform cache on `/var/local`, background iptables, PID poll instead of
-    `sleep 1`, early hook without `started powerd` + frontlight sysfs guard fix,
-    one background iptables block, zram single owner, early-priority frontlight
-    patch (no powerd wait), early non-UI bloat stop, lazy Quick settings,
-    UI-shown+1 s marker. See `docs/01-fast-boot-and-ssh.md` section 1.5 (Lua
-    init ~10.5–11 s, patches ~14–15 s, plugins ~20–21 s, actual UI marker ~22–23 s).
-  - Remaining: `g_mass_storage` modprobe (~0.8 s) deferral, rootfs e2fsck/journal
-    recovery (~0.75 s), KOReader Lua/plugin load under the stock boot storm,
-    KinAMP lazy-loading/prewarm/nice -20/ionice profiling
-    (`docs/01-fast-boot-and-ssh.md` section 1.5).
+- **Boot-time audit remaining candidates**
+  - Defer `g_mass_storage` modprobe (~0.8 s) in `filesystems_userstore` pre-start.
+  - Rootfs ext3 journal recovery / `e2fsck` stall (~0.75 s); needs offline fsck.
+  - Trim/lazy-load remaining KOReader plugin load (KinAMP Dispatcher/player/backend,
+    unused stock plugins); profile residual stock boot activity (`btmanagerd`,
+    `fsp`, `syslog-ng`, `loop0`) during 10–22 s. (`nice -20` + `ionice -c 1 -n 0`
+    already tested and enabled; effect small vs removing contention.)
+  - Optional pre-hook checks: `filesystems_userstore` / `system_setup` milestones.
 - **Wi-Fi and SSH resilience**
   - Better Wi-Fi reconnect script, SSH key-only auth or subnet restriction, and
     a small system health page/log.

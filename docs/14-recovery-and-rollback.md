@@ -19,7 +19,9 @@ Use this document before editing the device or when undoing a change: section 14
 
 Rootfs (run `mntroot rw`; this unit's persistent `rw` rootfs is debug-only):
 
-- `/etc/upstart/koreader.conf` — early hook, dropbear 22, iptables, deferred RAM saver, preflight/watchdog and in-place stock fallback
+- `/etc/upstart/koreader.conf` — early hook: userstore bind + `/var/local/koreader-hot-<rev>` libs/common cache, background iptables re-check loop (TCP 22 + UDP 8134), dropbear 22, early non-UI bloat stop, deferred RAM saver, preflight/watchdog and in-place stock fallback
+- `/etc/upstart/koreader-early-stop.conf` — stops late-starting heavy lab126 children with `--no-wait` in normal KOReader mode (skips stock/fallback)
+- `/etc/upstart/appmgrd.conf` — post-start mesquite reseed only when `/var/local/mesquite` is absent
 - `/etc/upstart/x.conf` — `start on manual_x`; `eink_tune` preload + cleanup env; unsets `LD_PRELOAD` in stock mode
 - `/etc/upstart/bootguard.conf` — last-resort stock-X fallback if `/mnt/us` hook never runs
 - `/etc/upstart/system_setup_after_shpm.conf` — added `start on started system_setup`
@@ -40,7 +42,9 @@ Rootfs (run `mntroot rw`; this unit's persistent `rw` rootfs is debug-only):
 
 User store (`/mnt/us`, always writable):
 
-- `/mnt/us/koreader/koreader.sh` — skip pillow disable LIPC; drop `stored` from `TOGGLED_SERVICES` (avoids Mesquite restart reboot on early failure)
+- `/mnt/us/koreader/koreader.sh` — skip pillow disable LIPC; drop `stored` from `TOGGLED_SERVICES` (avoids Mesquite restart reboot on early failure); `KOREADER_FASTBOOT=1` skips the 250 ms pillow-redraw sleep; `crash.log` rotates only when >500000 bytes; asynchronous `/sbin/stop --no-wait`, exit `/sbin/start`
+- `/mnt/us/koreader/hot-cache-libs.sh` — builds `/var/local/koreader-hot-<git-rev>/{libs,common}` ext3 cache for the boot hook; cache dir not in repo
+- `/var/local/koreader-hot-<git-rev>/` — generated ext3 cache (20.8 MB); safe to delete/rebuild; hook falls back to `/mnt/us` when absent
 - `/mnt/us/browser112/waveform_profile.sh` — scoped waveform loader with stock fallback and `/var/local/waveform-profiles/*.wbf` raw cache; logs to `/mnt/us/koreader-boot.log`
 - `/mnt/us/battery-log.sh` — battery/thermal/CPU CSV logger; `/etc/upstart/battery-log.conf` starts it at boot; output `/mnt/us/battery-log.csv`
 - `/mnt/us/koreader/patches/1-kindle-frontlight-sysfs.lua` + `2-kindle-{home,quick-settings,exit-reboot,boot-ready}.lua` + `kindle-quicksettings-impl.lua` (lazy Quick settings body)
@@ -62,7 +66,10 @@ User store (`/mnt/us`, always writable):
 
 | File | Backup |
 |---|---|
-| `/mnt/us/koreader/koreader.sh` | `/mnt/us/koreader/koreader.sh.bak-fastboot`; `/mnt/us/koreader/koreader.sh.bak-before-stored-fix` |
+| `/mnt/us/koreader/koreader.sh` | `/mnt/us/koreader/koreader.sh.bak-fastboot`; `/mnt/us/koreader/koreader.sh.bak-before-stored-fix`; `/mnt/us/backups/pre-boot-storm/koreader.sh` |
+| `/etc/upstart/appmgrd.conf` | `/mnt/us/backups/pre-boot-storm/appmgrd.conf` |
+| `/etc/upstart/koreader.conf` (latest) | `/mnt/us/backups/pre-boot-storm/koreader.conf`; `/mnt/us/backups/koreader.conf.pre-port22`; repo `device/` |
+| `/etc/upstart/koreader-early-stop.conf` | New file (no stock counterpart); delete to remove the early-stop job |
 | `/mnt/us/browser112/browser112.sh`, `/etc/upstart/koreader.conf`, `/etc/upstart/bootguard.conf` | `/mnt/us/backups/pre-waveform-lifecycle/{browser112.sh,koreader.conf,bootguard.conf}` |
 | Boot-timing files: `userstore_common_utils`, `koreader.conf`, `zram_setup.conf`, `browser112.sh`, `chrome112.sh`, `waveform_profile.sh`, `koreader.sh`, old `2-kindle-frontlight-sysfs.lua` (now `1-kindle-frontlight-sysfs.lua`) | `/mnt/us/backups/pre-boot-timing/` |
 | Early frontlight patch / launch cleanup / lazy Quick settings | `/mnt/us/backups/pre-early-patch/`, `/mnt/us/backups/pre-lazy-patch/` |
@@ -176,6 +183,14 @@ cp /mnt/us/documents/kinamp.sh.bak /mnt/us/documents/kinamp.sh
 
 Around X/KinAMP sessions Wi-Fi can drop for 20–60 s. Retry port 22 with
 `nc -w1 -G1 <kindle-ip> 22`; `ping` often loses packets even when SSH works.
+
+If SSH is unreachable while the device is awake, check that the Kindle is not
+paused/blocked in the router's app (e.g. eero device pause: `wlan0` can have a
+valid DHCP IP, `wpa_state=COMPLETED`, and DNS via the router working while TCP
+to local peers/internet is silently dropped). A USB data cable to a Mac also
+creates a Kindle `usb0` network: the Mac gets `192.168.15.201/24` and the Kindle
+is at `192.168.15.244` (SSH port 22 is open via the stock `usb0` iptables
+rule), so `ssh -p 22 root@192.168.15.244` works even when Wi-Fi/SSH is down.
 
 ### 14.4.8 Force stock UI / disable mods (USB recovery)
 

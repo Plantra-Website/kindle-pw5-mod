@@ -21,8 +21,9 @@ it records every non-obvious device change, exact offset, verified behavior and
 dead end on a jailbroken Kindle PW5 so nobody has to rediscover them. It does
 not contain Amazon firmware, the jailbreak, credentials or books.
 
-- **Boot / access:** boots straight into KOReader in ~20–21 s with no Amazon
-  home or X server; root SSH is available early on TCP 22.
+- **Boot / access:** boots straight into KOReader in ~20–21 s (actual UI shown
+  + 1 s settle; 2026-12-28) with no Amazon home or X server; root SSH is
+  available early on TCP 22.
 - **KOReader UX:** History is Home, Quick settings opens from the top-right
   corner, frontlight uses sysfs, and Exit → Power off/Reboot works.
 - **On-demand X / KinAMP:** KinAMP and Chromium run on X only while open,
@@ -86,9 +87,9 @@ sources are stopped — do not remove them without understanding those effects.
 
 | Area | What is on the device | Where documented |
 |---|---|---|
-| Fast boot / splash | `/etc/upstart/splash` stubs suppress the boot splash bar only; `x.conf` is `start on manual_x`; jobman disabled; motd empty; boot-timing optimizations and measured timeline in section 1.5 (early frontlight patch removes powerd LIPC wait) | `docs/01-fast-boot-and-ssh.md`, `device/etc/upstart/*` |
-| Early hook / RAM saver / SSH / boot fallback | `/etc/upstart/koreader.conf`: one background iptables block (TCP 22 + UDP 8134), dropbear keep-alive loop, early non-UI bloat stop; normal mode preflights KOReader files, loads scoped waveform, launches KOReader (`nice -n -10`) under a ready watchdog, and starts the RAM saver only after `/var/tmp/koreader_ready` (actual full-screen UI shown + 1 s); missing files or startup failure time out to `resume_stock_inplace` (stock X in the same boot, no reboot); post-ready exit/crash triggers one-shot `/mnt/us/boot-stock` reboot to stock UI; `/mnt/us/disable-mods` persistent stock; optional Jobman hand-off; `bootguard.conf` fallback if hook never runs | `docs/01-fast-boot-and-ssh.md`, `docs/11-memory-and-swap.md`, `docs/14-recovery-and-rollback.md` |
-| KOReader UX | History = Home, Kindle-like Quick settings, sysfs frontlight, Exit → Power off (FBInk clear) / Reboot patches; `auto_suspend_timeout_seconds = 600`, `screensaver_type = "readingprogress"` | `docs/02-koreader-ux.md`, `docs/03-frontlight-poweroff.md`, `device/mnt/us/koreader/patches/` |
+| Fast boot / splash | `/etc/upstart/splash` stubs suppress the boot splash bar only; `x.conf` is `start on manual_x`; jobman disabled; motd empty; boot-timing optimizations and measured timeline in section 1.5 (early frontlight patch removes powerd LIPC wait; userstore bind + `/var/local/koreader-hot-<git-rev>` libs/common cache; lazy Home/Quick settings; appmgrd mesquite reseed skipped; early-stop job for heavy non-UI stock children) | `docs/01-fast-boot-and-ssh.md`, `device/etc/upstart/*` |
+| Early hook / RAM saver / SSH / boot fallback | `/etc/upstart/koreader.conf`: bind mounts from `/mnt/base-us/koreader` + `/var/local/koreader-hot-<git-rev>` for `libs/common` (built by `hot-cache-libs.sh`), background iptables re-check loop (TCP 22 + UDP 8134) until UI-ready, dropbear keep-alive loop, early non-UI bloat stop; `/etc/upstart/koreader-early-stop.conf` stops late-starting heavy lab126 children with `--no-wait` (skips stock mode); `/etc/upstart/appmgrd.conf` skips the per-boot mesquite reseed; normal mode preflights KOReader files, loads scoped waveform, launches KOReader (`KOREADER_FASTBOOT=1`, `nice -n -20`, `ionice -c 1 -n 0`) under a ready watchdog, and starts the RAM saver only after `/var/tmp/koreader_ready` (actual full-screen UI shown + 1 s); missing files or startup failure time out to `resume_stock_inplace` (stock X in the same boot, no reboot); post-ready exit/crash triggers one-shot `/mnt/us/boot-stock` reboot to stock UI; `/mnt/us/disable-mods` persistent stock; optional Jobman hand-off; `bootguard.conf` fallback if hook never runs | `docs/01-fast-boot-and-ssh.md`, `docs/11-memory-and-swap.md`, `docs/14-recovery-and-rollback.md` |
+| KOReader UX | History = Home (lazy Home patch; no eager ReaderUI at boot), lazy-loaded Kindle-like Quick settings (with pcall fallback), early sysfs frontlight, Exit → Power off (FBInk clear) / Reboot patches; `auto_suspend_timeout_seconds = 600`, `screensaver_type = "readingprogress"` | `docs/02-koreader-ux.md`, `docs/03-frontlight-poweroff.md`, `device/mnt/us/koreader/patches/` |
 | Sleep / auto-suspend | `/usr/bin/powerd` patched at `0x14888` (`mov r0,#1; bx lr`) to skip the `pbisplash` framework check. Manual Exit → Sleep and auto-suspend both work; short power press wakes with frontlight/Wi-Fi/BT intact | `docs/10-sleep-and-powerd.md` |
 | Battery / thermal logging + CPU | `/mnt/us/battery-log.sh` + `/etc/upstart/battery-log.conf` log battery/thermal/CPU CSV every 300 s (`/mnt/us/battery-log.csv`); CPU governor benchmark recorded in docs/10 (boot stays `performance` pending unplugged drain test) | `docs/10-sleep-and-powerd.md` section 10.5 |
 | Memory / swap | `/dev/zram0` 512 MiB compressed RAM swap (`lzo`), swappiness 60, no disk swap; single owner `/etc/upstart/zram_setup.conf` creates it when absent | `docs/11-memory-and-swap.md` |
@@ -159,6 +160,10 @@ Bluetooth stock backups are under `/var/local/koreader-ux-backup/`
     `/var/local/koreader-ux-backup/` and `sync`. Run `mntroot rw` for rootfs
     edits; this unit's persistent-rw rootfs is a debug-only convenience and
     should not be replicated on normal installs.
+    KOReader `libs/common` come from `/var/local/koreader-hot-<git-rev>/` when
+    present; after editing those dirs (or updating KOReader) rebuild with
+    `sh /mnt/us/koreader/hot-cache-libs.sh` (or remove the cache dir) and
+    reboot. The hook falls back to `/mnt/us` if the matching cache is absent.
 11. **SSH is on default port 22 now.** The firewall's INPUT policy is `DROP`, so
     `koreader.conf` must open the same TCP port it passes to `dropbear -p`
     (currently `22`). Older revisions used `3344`; the archived legacy boot
