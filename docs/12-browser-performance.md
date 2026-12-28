@@ -226,6 +226,12 @@ Parsed from `hwtcon_v2.ko` (`wf_lut_waveform_table_init` /
   hold frame. So 10→9 removes only the trailing zero phase (no pigment-drive
   change), while 10→8 / 10→7 remove one/two active drive pulses (8 or 7 of the
   original 9).
+- A2 active-pulse counts vary strongly by temperature zone (each slot has one
+  trailing zero hold frame): zone 0 = 27 active/28 frames, zone 5 = 13/14,
+  zone 6 = 11/12, **zone 7 = 9/10**, **zone 8+ = 7/8** (GC16 likewise drops
+  from 34 frames in zone 7 to 29 in zone 8). So 7-frame zone 7 matches the
+  warmer zones' stock 7 active pulses (without the zero hold); colder zones
+  must not be shortened blindly.
 - The 16-slot association table in kernel rodata maps modes to slots; modes
   14–17 are unmapped (`-EBADF`), and some unmapped/unloaded modes fall back to
   slot 0 (~1 s).
@@ -298,9 +304,19 @@ test; no on-disk `/mnt/wfm` blob was modified):
     full-screen GC16 white refresh (~425 ms). Visual check showed **very minor
     burn-in**, much less than the baseline 5-minute run (which needed four GC16
     passes to look clean). One extra full-screen GC16 white refresh cleared it
-    completely. Next tuning options: shorten the periodic GC16 pair interval
-    from 500 to ~250 A2 frames (~30 s) or strengthen the idle cleanup to three
-    GC16 passes.
+    completely.
+11. **A2 7-frame 5-minute smart-cleanup 250-A2-interval test:** same harness
+    with `300 250 600` (periodic double-GC16 every 250 A2 frames). Result:
+    **2113 A2 updates + 84 AUTO cleanups**, **8 periodic GC16 pairs + 1 idle
+    pair = 18 GC16 passes**, 0 timeouts, 0 send failures. **Thermal confound:**
+    the panel warmed from temp 22/zone 7 to temp 25/zone 8 mid-run; GC16 passes
+    were ~428–431 ms in zone 7 and ~367–371 ms in zone 8 (avg 402.3 ms), AUTO
+    cleanup avg 319.8 ms, A2 avg 115.3 ms (range 107.3–124.7 ms). Because the
+    modified blob only shortens zone 7, zone 8 reverted to its stock A2 slot
+    (8 frames = 7 active + 1 zero) — active drive pulses stayed 7 in both zones,
+    but frame timing and GC16 length changed, so this was not a pure
+    constant-zone A/B. Original waveform reloaded at 18:07:13; one final
+    white-page GC16 was 366.4 ms (zone 8 timing). Awaiting visual check.
 
 Test procedure for visual checks: after each waveform probe/stress stage, stop
 KOReader (do not let it redraw), keep the original waveform loaded, and run
@@ -316,8 +332,9 @@ clean after four GC16 refreshes total; the 5-minute stage (2101 A2 updates,
 0 timeouts) was also clean after four GC16 refreshes total. The smart-cleanup
 5-minute retest completed with 0 timeouts and left a white page after one final
 GC16; visual check showed very minor retention (much less than baseline) and
-one extra GC16 white refresh cleared it completely. The 10-minute stage is
-optional/not yet run.
+one extra GC16 white refresh cleared it completely. The 250-A2 interval retest
+also completed with 0 timeouts but crossed from temp zone 7 to zone 8 mid-run;
+its white page awaits check. The 10-minute stage is optional/not yet run.
 The stress pattern (every pixel transitioning on every frame) is far harsher
 than normal browser/text use; if retention grows with duration rather than
 clearing after recovery refreshes, stop and do not promote 7 frames.
@@ -326,8 +343,9 @@ Safety caveats for custom waveform frames: shortening A2 removes active drive
 pulses after 9 frames and can leave incomplete pigment migration, ghosting, DC
 imbalance or retention. The 10→9/10→8/10→7 white-page checks were visually
 clean; the 7-frame baseline 1/2/5-minute stages were clean after extra GC16
-refreshes, and the smart-cleanup 5-minute retest is awaiting its white-page
-check. All tests were only in temp zone 7 and the modified waveform is **not
+refreshes, and the 250-A2 smart-cleanup retest is awaiting its white-page
+check. Tests touched temp zone 7 (and, via temperature drift during a run,
+stock zone 8 timing); the modified waveform is **not
 active** in normal use. Do not mirror the 7-frame count to colder zones without
 testing them (viscosity/retention risk); pushing to 6 frames, applying across
 all temp zones, and integrating with `eink_tune` (with easy rollback to the
@@ -465,9 +483,13 @@ for all ≥100k px.
   GC16) completed with 2197 A2 updates, 10 GC16 passes, 0 timeouts, original
   waveform restored and one final white GC16; it left only very minor retention
   versus baseline (which needed four GC16 passes), and one extra GC16 white pass
-  cleared it completely. Next: optionally test a shorter periodic interval
-  (~250 A2 frames / ~30 s) or stronger idle cleanup, then validate
-  6 frames (short → 1 min → 2 min) and only warmer temp zones after checking
-  their layouts; do not blindly copy zone 7 to colder zones. Cleanup integration
+  cleared it completely. The 250-A2 interval retest completed (2113 A2, 18
+  GC16 passes, 0 timeouts) but crossed temp zones 7→8 mid-run, so its result
+  needs care; its white page awaits check. Next: confirm that white page, and if
+  a controlled rerun is needed, build a zone 7+8 test blob (zone 8 shortening
+  only removes its trailing zero hold; active pulses are already 7) or wait for
+  zone 7 cooling; then validate 6 frames (short → 1 min → 2 min) and only
+  warmer temp zones after checking their layouts; do not blindly copy zone 7
+  to colder zones. Cleanup integration
   should fit `eink_tune`'s existing timer/streak state; full-update GC16 flashes
   are more visible than AUTO 257 in real use.
