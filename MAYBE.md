@@ -10,6 +10,13 @@ before trying anything on the device.
   fallback are active via `waveform_profile.sh`; see
   `docs/13-eink-panel-and-waveform.md` section 13.3.1. Remaining: visual KOReader
   page-turn and zone 7↔8 drift checks when cooler.
+- **Boot hardening / stock fallback (done 2026-12-27):** deferred RAM saver,
+  ready watchdog, in-place stock fallback for missing/failed KOReader startup,
+  one-shot `/mnt/us/boot-stock`, persistent `/mnt/us/disable-mods`,
+  `bootguard.conf` last-resort fallback and optional Jobman handoff; see
+  `docs/01-fast-boot-and-ssh.md` section 1.3.1.1 and
+  `docs/14-recovery-and-rollback.md`. Remaining: manually exercise the
+  interactive Reboot/Power-off shutdown-marker path.
 - **Add verification scripts** for the full stack:
   - A single `tools/verify-device.sh` that checks MD5s, boot state, swap,
     daemons, display settings and profiles, instead of pasting commands from
@@ -91,8 +98,8 @@ before trying anything on the device.
     a small system health page/log.
 - **Snapshot and restore**
   - Scripted snapshot of rootfs edits + `/mnt/us` configs before experiments.
-  - Maybe a "safe mode" fallback: if KOReader fails to start, boot an alternate
-    upstart hook or emergency shell.
+  - A documented hardware/USB recovery procedure beyond the existing
+    `/mnt/us/disable-mods` and `/mnt/us/boot-stock` flags.
 - **Rootfs space and swap tuning**
   - `/dev/root` is very tight (~16 MB); inventory and reclaim if needed, or move
     more mutable state into the loop image/user store.
@@ -124,5 +131,8 @@ before trying anything on the device.
   reconnects.
 - Re-enabling the Amazon framework on top of the mods without a full regression
   test — powerd, frontlight, LIPC and X assumptions all change.
+- Keeping the rootfs permanently writable via `/etc/upstart/system.conf` — that
+  change is a debug-only convenience on the dev unit; normal installs should
+  keep stock read-only rootfs and run `mntroot rw` per edit (`docs/01-fast-boot-and-ssh.md` section 1.2.4).
 - Relying on `/dev/root` for large files (it is nearly full); keep bulky stuff on
   `/mnt/us` or the browser loop image.
