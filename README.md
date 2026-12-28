@@ -149,7 +149,9 @@ device/                                exact copies of edited files pulled from 
   var/local/koreader-ux-backup/motd.bak
 
 patches/                               KinAMP Thumb snippet source (.S)
-tools/patch_binaries.py                reproducible offline binary patcher (verifies md5s)
+tools/patch_binaries.py                reproducible offline binary patcher (verifies md5s; --verify/--dry-run)
+tools/verify-device.sh                 one-command read-only SSH health/MD5/profile check
+tools/apply-device.sh                  one-command device/ + binary-patch deploy with backups/MD5 checks
 tools/make_test_tones.py               left-only/right-only 440 Hz stereo WAV generator
 tools/verify_bt_stereo.lua             on-device check of libbluetooth PCM/SBC fields
 tools/device-debug/                    small LuaJIT /proc/<pid>/mem helpers used during debugging

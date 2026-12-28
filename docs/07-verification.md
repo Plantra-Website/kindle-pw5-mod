@@ -17,8 +17,11 @@
 
 Status reflects what was tested during the original work; items marked
 "verify on your unit" are implemented but worth re-checking after any change.
-Files changed, backups and rollback procedures are in
-`docs/14-recovery-and-rollback.md` sections 14.2–14.4.
+Run `KINDLE_HOST=root@<kindle-ip> tools/verify-device.sh` for the automated
+read-only stack check (MD5s, boot/fallback flags, swap, daemons, display and
+profiles) before walking through the manual items below. Files changed, backups
+and rollback procedures are in `docs/14-recovery-and-rollback.md` sections
+14.2–14.4.
 
 ## 7.2 SSH / boot
 
@@ -126,16 +129,19 @@ ls -l /etc/upstart/*.disabled
       lab126_gui/X running, no reader.lua), consumes the flag, and a normal
       reboot returns to KOReader.
 - [x] Post-ready `reader.lua` kill exits without the shutdown marker, sets the
-      one-shot flag, and boots stock UI; interactive Reboot/Power off from the
-      menu is not exercised over SSH.
+      one-shot flag, and boots stock UI.
+- [x] Shutdown-marker hook path: writing `/var/tmp/koreader_shutdown` then
+      killing `reader.lua` logs `KOReader exited with shutdown marker ... not
+      setting stock flag`, leaves `/mnt/us/boot-stock` absent, and the next
+      reboot returns to KOReader.
 - [x] Persistent `/mnt/us/disable-mods` enters stock mode every boot; removing
       it and rebooting restores KOReader.
 - [x] Stock fallback/stock mode shows a blank/white screen for roughly 1–2
       minutes before `KPPMainApp` maps; verify with the X window check, not
       only `Xorg`/`cvm` processes.
-- [ ] Optional Jobman hand-off and interactive Reboot/Power off menu marker path
-      are implemented but not exercised in automated tests; verify on a device
-      with Jobman installed / from the UI.
+- [ ] Optional Jobman hand-off and actual interactive Reboot/Power off menu
+      click are not exercised in automated tests; verify on a device with Jobman
+      installed / from the UI.
 
 ## 7.7 Debug logs
 

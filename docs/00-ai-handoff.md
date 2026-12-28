@@ -184,6 +184,15 @@ Bluetooth stock backups are under `/var/local/koreader-ux-backup/`
 
 ## 0.7 Quick verification from SSH (reference)
 
+Preferred one-command check (read-only; checks MD5s, boot/fallback flags, rootfs,
+zram, daemons, display/waveform state and profiles):
+
+```sh
+KINDLE_HOST=root@<kindle-ip> tools/verify-device.sh
+```
+
+Manual spot-check commands:
+
 ```sh
 IP=<kindle-ip>   # replace with your Kindle's DHCP address
 ssh -p 22 root@$IP '
@@ -202,6 +211,9 @@ Expected: `reader.lua` running; `bpp=8`; `powerd_test` state `Active` (or
 `Screen Saver`/suspended when idle); `/dev/zram0` 524284 kB swap; patched MD5s
 matching the table above; settings `auto_suspend_timeout_seconds = 600`,
 `autoshutdown_timeout_seconds = 259200`; all four Bluetooth daemons present.
+For a reproducible deploy, run `tools/apply-device.sh --dry-run root@<kindle-ip>`
+first, then `tools/apply-device.sh root@<kindle-ip>`; it backs up overwritten
+files and MD5-checks before/after upload.
 
 ## 0.8 Documentation map (reference)
 
@@ -237,4 +249,6 @@ definitions are in `docs/glossary.md`.
 - `ATTRIBUTION.md` + `LICENSES/` — KinAMP (GPL-3.0), KOReader (AGPL-3.0),
   Chromium (BSD-3-Clause), Amazon firmware exclusion and runtime components
 - `browser112/README.md` — Chromium 112 Y8 browser details
-- `tools/patch_binaries.py` — reproducible offline binary patcher with MD5 checks
+- `tools/patch_binaries.py` — reproducible offline binary patcher with MD5 checks (`--verify` / `--dry-run` modes)
+- `tools/verify-device.sh` — one-command read-only device health/MD5/profile check over SSH
+- `tools/apply-device.sh` — one-command deploy of `device/` files + binary patches with backups and MD5 checks

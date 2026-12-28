@@ -13,6 +13,10 @@ Usage:
         --powerd /path/to/stock/powerd \
         --outdir out/
 
+Useful modes:
+    --dry-run   verify stock inputs and compute patched MD5s without writing files
+    --verify    check the given files are the expected *patched* binaries
+
 The resulting files are what belong on the device at:
     out/audiomgrd       -> /usr/bin/audiomgrd
     out/libbluetooth.so -> /usr/lib/libbluetooth.so
@@ -125,6 +129,20 @@ def patch_powerd(data: bytes) -> bytes:
     return out
 
 
+PATCHED = {
+    "audiomgrd": PATCHED_AUDIOMGRD_MD5,
+    "libbluetooth.so": PATCHED_LIBBLUETOOTH_MD5,
+    "KinAMP": PATCHED_KINAMP_MD5,
+    "powerd": PATCHED_POWERD_MD5,
+}
+STOCK = {
+    "audiomgrd": STOCK_AUDIOMGRD_MD5,
+    "libbluetooth.so": STOCK_LIBBLUETOOTH_MD5,
+    "KinAMP": STOCK_KINAMP_MD5,
+    "powerd": STOCK_POWERD_MD5,
+}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--audiomgrd")
@@ -132,24 +150,50 @@ def main() -> None:
     ap.add_argument("--kinamp")
     ap.add_argument("--powerd")
     ap.add_argument("--outdir", default="out")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="verify stock inputs and print expected outputs without writing")
+    ap.add_argument("--verify", action="store_true",
+                    help="check the supplied files are the expected patched binaries")
     args = ap.parse_args()
 
-    if not any((args.audiomgrd, args.libbluetooth, args.kinamp, args.powerd)):
-        ap.error("give at least one of --audiomgrd, --libbluetooth, --kinamp, --powerd")
-
-    os.makedirs(args.outdir, exist_ok=True)
     jobs = [
         (args.audiomgrd, "audiomgrd", patch_audiomgrd),
         (args.libbluetooth, "libbluetooth.so", patch_libbluetooth),
         (args.kinamp, "KinAMP", patch_kinamp),
         (args.powerd, "powerd", patch_powerd),
     ]
-    for src, name, fn in jobs:
-        if not src:
-            continue
+    selected = [(src, name, fn) for src, name, fn in jobs if src]
+    if not selected:
+        ap.error("give at least one of --audiomgrd, --libbluetooth, --kinamp, --powerd")
+
+    if args.verify and args.dry_run:
+        ap.error("use either --verify or --dry-run, not both")
+
+    if args.verify:
+        ok = True
+        for src, name, _fn in selected:
+            with open(src, "rb") as f:
+                got = md5(f.read())
+            if got == PATCHED[name]:
+                print(f"{name}: OK (patched {got})")
+            elif got == STOCK[name]:
+                print(f"{name}: FAIL (still stock {got})")
+                ok = False
+            else:
+                print(f"{name}: FAIL (unrecognized md5 {got})")
+                ok = False
+        sys.exit(0 if ok else 1)
+
+    if not args.dry_run:
+        os.makedirs(args.outdir, exist_ok=True)
+
+    for src, name, fn in selected:
         with open(src, "rb") as f:
             stock = f.read()
         out = fn(stock)
+        if args.dry_run:
+            print(f"{name}: stock {md5(stock)} -> patched {md5(out)} (dry-run, not written)")
+            continue
         dst = os.path.join(args.outdir, name)
         with open(dst, "wb") as f:
             f.write(out)

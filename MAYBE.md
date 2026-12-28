@@ -6,20 +6,17 @@ before trying anything on the device.
 
 ## 1. Finish what's already staged (highest value, low risk)
 
-- **Remaining checks from waveform/boot work**
+- **Remaining manual checks from waveform/boot work**
   - Visual KOReader page-turn and zone 7↔8 temperature-drift check with the
     scoped waveform profiles when the panel is cooler.
-  - Manually exercise the interactive Reboot/Power off shutdown-marker path.
-- **Add verification scripts** for the full stack:
-  - A single `tools/verify-device.sh` that checks MD5s, boot state, swap,
-    daemons, display settings and profiles, instead of pasting commands from
-    `docs/00-ai-handoff.md`.
-  - Optional `tools/patch_binaries.py --verify` mode or dry-run summary.
-- **One-command reproducibility script**
-  - Apply `device/` files and binary patches from the repo with backup prompts
-    and MD5 checks.
-  - Makes forks and recovery much safer, and turns the docs into a repeatable
-    build.
+  - Tap the interactive Reboot/Power off menu entries once on the device; the
+    shutdown-marker hook path is verified with a synthetic marker.
+- **Verification scripts (done 2026-12-27):** `tools/verify-device.sh` checks
+  MD5s, boot/fallback state, rootfs, swap, daemons, display settings and active
+  waveform; `tools/patch_binaries.py` now supports `--verify` and `--dry-run`.
+- **One-command reproducibility (done 2026-12-27):** `tools/apply-device.sh`
+  applies `device/` files and binary patches over SSH with backup prompts,
+  rootfs-rw handling and MD5 checks before/after upload (`--dry-run` supported).
 
 ## 2. Everyday reading / sleep / power
 

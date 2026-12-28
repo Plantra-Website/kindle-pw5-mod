@@ -213,3 +213,7 @@ this change. To restore stock read-only behavior on this unit:
   stock copy; `/mnt/wfm` remains untouched. To force the stock waveform at any
   time without rebooting, run
   `sh /mnt/us/browser112/waveform_profile.sh stock`.
+- Tooling: `tools/verify-device.sh` is a read-only stack check;
+  `tools/apply-device.sh` applies `device/` files and binary patches over SSH,
+  backs up overwritten files to `/mnt/us/backups/apply-<timestamp>/`, and
+  MD5-checks before/after upload (use `--dry-run` first).
