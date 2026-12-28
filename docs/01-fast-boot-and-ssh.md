@@ -6,7 +6,7 @@
 
 ## In this document
 - **1.1** Goal and what changes — read this first
-- **1.2** Boot chain changes — splash, X trigger, jobman/setup chain, persistent rw rootfs
+- **1.2** Boot chain changes — splash, X trigger, jobman/setup chain, debug-only persistent rw rootfs
 - **1.3** Early KOReader hook, RAM saver and SSH — boot hook, watchdog/stock fallback, fastboot patch, SSH cleanup, motd
 - **1.4** Reference — verified results and gotchas
 
@@ -16,9 +16,10 @@ Goal: boot from power-on straight into KOReader in ~20–21 s, without starting 
 or the Amazon Java home, while keeping Bluetooth daemons alive and bringing up
 root SSH on port 22 early.
 
-All edits below are on the rootfs (`/etc`, `/usr`). On stock units run
-`mntroot rw` first and keep backups; this unit is configured to stay writable
-(`/dev/root` mounts `rw`), so `mntroot rw` is a no-op.
+All edits below are on the rootfs (`/etc`, `/usr`). Run `mntroot rw` first and
+keep backups. **Debug-only exception on this unit:** `/etc/upstart/system.conf`
+keeps `/dev/root` mounted `rw` (section 1.2.4), so `mntroot rw` is a no-op here;
+normal installs should keep the stock read-only rootfs.
 
 ## 1.2 Boot chain changes
 
@@ -80,12 +81,17 @@ With that, the boot chain is `system_setup` → `system_setup_after_shpm` → `l
 and jobman is out of the path. If you ever need jobman back, rename the file
 back and drop the `start on` line.
 
-### 1.2.4 Keep the rootfs writable at boot
+### 1.2.4 Debug option: keep the rootfs writable at boot
+
+**Debug/development only — not recommended for normal installs or forks.**
+Keeping `/` writable removes the stock rootfs write protection (a bad script or
+power loss can damage `/etc`/`/usr` without an explicit `mntroot rw`). Leave the
+stock read-only behavior on normal units and run `mntroot rw` when editing.
 
 Stock boot mounts `/` writable during early setup and then remounts it
 read-only from the `system` upstart job's `post-start` block. This unit had that
-final remount changed to `rw`, so `/dev/root` stays writable for the whole
-uptime and `mntroot rw` is a no-op.
+final remount changed to `rw` as a debugging convenience, so `/dev/root` stays
+writable for the whole uptime and `mntroot rw` is a no-op.
 
 File: `/etc/upstart/system.conf` (exact copy in
 `device/etc/upstart/system.conf`), `post-start` block around line 216:

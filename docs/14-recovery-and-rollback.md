@@ -2,7 +2,7 @@
 
 **In plain English:** Lists every file changed on the device, where the backups live, and the exact commands to undo each modification. Use it before editing or when recovering a change.
 
-**Risk:** medium — rollback commands overwrite system files; verify backups and run `mntroot rw` on stock units (this unit stays `rw`).
+**Risk:** medium — rollback commands overwrite system files; verify backups and run `mntroot rw` (this unit's persistent `rw` rootfs is a debug-only convenience).
 
 ## In this document
 - **14.1** How to use this doc — what lives here vs the verification checklist
@@ -17,13 +17,13 @@ Use this document before editing the device or when undoing a change: section 14
 
 ## 14.2 Files changed on the device (quick list)
 
-Rootfs (this unit stays `rw`; stock units need `mntroot rw`):
+Rootfs (run `mntroot rw`; this unit's persistent `rw` rootfs is debug-only):
 
 - `/etc/upstart/koreader.conf` — early hook, dropbear 22, iptables, deferred RAM saver, preflight/watchdog and in-place stock fallback
 - `/etc/upstart/x.conf` — `start on manual_x`; `eink_tune` preload + cleanup env; unsets `LD_PRELOAD` in stock mode
 - `/etc/upstart/bootguard.conf` — last-resort stock-X fallback if `/mnt/us` hook never runs
 - `/etc/upstart/system_setup_after_shpm.conf` — added `start on started system_setup`
-- `/etc/upstart/system.conf` — post-start final remount changed `ro` → `rw` so `/` stays writable; exact copy in `device/etc/upstart/system.conf`
+- `/etc/upstart/system.conf` — **debug-only:** post-start final remount changed `ro` → `rw` so `/` stays writable; normal installs should keep stock `ro`; exact copy in `device/etc/upstart/system.conf`
 - `/etc/upstart/jobman_recovery.conf` → `.disabled`
 - `/etc/upstart/koreader-ssh.conf` / `koreader-sshd.conf` → `.disabled`
 - `/etc/upstart/splash` — splash functions stubbed
@@ -63,7 +63,7 @@ User store (`/mnt/us`, always writable):
 | `/mnt/us/browser112/browser112.sh`, `/etc/upstart/koreader.conf`, `/etc/upstart/bootguard.conf` | `/mnt/us/backups/pre-waveform-lifecycle/{browser112.sh,koreader.conf,bootguard.conf}` |
 | `/mnt/us/koreader/patches/*` | `/var/local/koreader-ux-backup/patches/`; pre-boot-hardening copies for `exit-reboot` in `/mnt/us/backups/pre-boot-hardening/` |
 | `/etc/upstart/koreader.conf`, `/etc/upstart/x.conf` | `/mnt/us/backups/pre-boot-hardening/{koreader.conf,x.conf}`; repo `device/` tree |
-| `/etc/upstart/system.conf` | Repo `device/etc/upstart/system.conf`; stock line is `mount -o ro,remount /` under `#Mounting root RO` (no on-device stock backup) |
+| `/etc/upstart/system.conf` (debug-only change) | Repo `device/etc/upstart/system.conf`; stock line is `mount -o ro,remount /` under `#Mounting root RO` (no on-device stock backup) |
 | `/mnt/us/koreader/settings.reader.lua` | `/var/local/koreader-ux-backup/settings.reader.lua`, `settings.reader.lua.bak` |
 | `/mnt/us/koreader/settings/gestures.lua` | `/var/local/koreader-ux-backup/settings/`, `/var/local/koreader-ux-backup/gestures/` |
 | `/mnt/us/koreader/history.lua` | `/var/local/koreader-ux-backup/history.lua` |
@@ -88,7 +88,7 @@ The final libbluetooth build is installed at `/usr/lib/libbluetooth.so` (md5
 
 ## 14.4 Recovery / rollback
 
-Run `mntroot rw` before restoring rootfs files on stock units (no-op here; this unit keeps rootfs `rw`); `sync` afterwards.
+Run `mntroot rw` before restoring rootfs files (no-op on this unit because of the debug-only persistent `rw` rootfs); `sync` afterwards.
 
 ### 14.4.1 Restore stock binaries (Bluetooth audio)
 
@@ -190,11 +190,12 @@ blank/white screen for roughly 1–2 minutes after boot before `KPPMainApp` maps
 If Jobman is installed/enabled, the hook defers to it or hands off
 `/mnt/us/JOBMAN_RECOVERY` to Jobman's recovery menu.
 
-### 14.4.9 Restore stock read-only rootfs boot behavior
+### 14.4.9 Debug option: restore stock read-only rootfs boot behavior
 
-This unit's `/etc/upstart/system.conf` has the final root remount changed from
-`ro` to `rw` so the rootfs stays writable (`docs/01-fast-boot-and-ssh.md`
-section 1.2.4). To restore stock read-only behavior:
+This unit uses a **debug-only** persistent-rw rootfs change: `/etc/upstart/system.conf`
+has the final root remount changed from `ro` to `rw` so `/` stays writable
+(`docs/01-fast-boot-and-ssh.md` section 1.2.4). Normal installs should not apply
+this change. To restore stock read-only behavior on this unit:
 
 1. Edit `/etc/upstart/system.conf`.
 2. In the `system` job's `post-start` block, under `#Mounting root RO`, change

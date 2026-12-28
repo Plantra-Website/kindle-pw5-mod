@@ -40,8 +40,9 @@ not contain Amazon firmware, the jailbreak, credentials or books.
   services running until KOReader is ready, falls back to stock UI in the same
   boot if KOReader is missing or fails to start, and uses one-shot
   `/mnt/us/boot-stock` (or persistent `/mnt/us/disable-mods`) for post-start
-  exit/crash or manual stock boot. Boot log: `/mnt/us/koreader-boot.log`. This
-  unit keeps rootfs writable (`mntroot rw` is a no-op); stock units need it.
+  exit/crash or manual stock boot. Boot log: `/mnt/us/koreader-boot.log`.
+  **Debug-only on this unit:** rootfs stays writable so `mntroot rw` is a no-op;
+  normal installs should keep stock read-only rootfs and run `mntroot rw`.
   All patches, backups and restore commands are documented.
 
 ## 0.2 For AI agents / maintainers
@@ -51,9 +52,10 @@ not contain Amazon firmware, the jailbreak, credentials or books.
   `docs/14-recovery-and-rollback.md` before editing anything.
 - **Invariants:** the device is intentionally framework-less; Bluetooth daemons
   (`btmanagerd`, `acsbtfd`, `wmt_service`, `audiomgrd`) must stay alive; back up
-  before rootfs edits, run `mntroot rw` on stock units (this unit stays `rw`),
-  `sync` before reboot; verify MD5s before/after patching; never commit secrets
-  or firmware binaries.
+  before rootfs edits, run `mntroot rw` (this unit's persistent-rw rootfs is a
+  debug-only convenience — normal installs leave stock read-only), `sync`
+  before reboot; verify MD5s before/after patching; never commit secrets or
+  firmware binaries.
 - **Quick checks:** live commands and expected values are in section 0.7
   ("Quick verification from SSH"); the full checklist is
   `docs/07-verification.md`.
@@ -70,7 +72,7 @@ not contain Amazon firmware, the jailbreak, credentials or books.
 | Access | Jailbroken root SSH on **TCP 22** (default SSH port) via KOReader's bundled `dropbear` (root password set on device, not in repo) |
 | Network | Wi-Fi DHCP address (use `<kindle-ip>` in examples; IP can change); SSH on default TCP port 22 (older revisions used `3344`) |
 | KOReader | `v2026.07.1` at `/mnt/us/koreader` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09` on 2026-12-26 per `version.log`; `2-kindle-*` patches preserved) |
-| Rootfs | This unit stays writable (`/dev/root` mounts `rw`) because `/etc/upstart/system.conf` keeps the final remount as `mount -o rw,remount /` instead of stock `ro` (see `docs/01-fast-boot-and-ssh.md` section 1.2.4); stock units are read-only by default — run `mntroot rw` before editing `/etc`, `/usr`, `/var/local`; `sync` before reboot |
+| Rootfs | **Debug-only on this unit:** stays writable (`/dev/root` mounts `rw`) because `/etc/upstart/system.conf` keeps the final remount as `mount -o rw,remount /` instead of stock `ro` (see `docs/01-fast-boot-and-ssh.md` section 1.2.4). Normal installs should leave stock read-only and run `mntroot rw` before editing `/etc`, `/usr`, `/var/local`; `sync` before reboot |
 | Storage | `/dev/root` ext3 ~97% full (~16 MB free); `/mnt/us` `fuse.fsp` ~25 GB free; `/var/local` ~70 MB used / ~853 MB free, 8% used (measured 2026-12-27) |
 | Browser chroot | `/var/local/browser112` is a mountpoint for a 1 GiB ext4 loop image at `/mnt/us/browser112.img` (mounted at boot by `koreader.conf`), freeing `/var/local` for rootfs-needed files. Chroot image uses ~366 MB / ~562 MB free, 39% used (measured 2026-12-27; main `chrome-profile` kept) |
 | `device/` tree | Exact copies of edited files; `device/etc/upstart/koreader.conf` → `/etc/upstart/koreader.conf`; `settings.reader.lua` has `device_id` redacted |
@@ -153,8 +155,9 @@ Bluetooth stock backups are under `/var/local/koreader-ux-backup/`
    GPL-3.0, KOReader-derived files are AGPL-3.0, and the Chromium patch is
    BSD-3-Clause; Kindle firmware binaries are not redistributed.
 10. **Backup first.** Copy originals to `/mnt/us/backups/` or
-    `/var/local/koreader-ux-backup/` and `sync`. This unit stays `rw`; stock
-    units need `mntroot rw`.
+    `/var/local/koreader-ux-backup/` and `sync`. Run `mntroot rw` for rootfs
+    edits; this unit's persistent-rw rootfs is a debug-only convenience and
+    should not be replicated on normal installs.
 11. **SSH is on default port 22 now.** The firewall's INPUT policy is `DROP`, so
     `koreader.conf` must open the same TCP port it passes to `dropbear -p`
     (currently `22`). Older revisions used `3344`; the archived legacy boot

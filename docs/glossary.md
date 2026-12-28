@@ -43,7 +43,7 @@
 - **`powerd`** — Amazon's power/suspend daemon; patched here so the power button works with the framework stopped.
 - **`pbisplash`** — the `powerd` boot-splash check that otherwise ignores the power button when Amazon's framework is absent.
 - **dropbear** — the small SSH server bundled with KOReader, started early on port 22.
-- **rootfs** — the system filesystem (`/etc`, `/usr`, ...); normally read-only until `mntroot rw`, but this unit is kept writable by the `system.conf` remount edit (see `docs/01-fast-boot-and-ssh.md` section 1.2.4).
+- **rootfs** — the system filesystem (`/etc`, `/usr`, ...); normally read-only until `mntroot rw`. This unit's persistent-writable `system.conf` remount is a **debug-only** convenience (see `docs/01-fast-boot-and-ssh.md` section 1.2.4); normal installs keep stock read-only rootfs.
 - **`mntroot rw`** — remounts the rootfs read-write for edits; reverts on reboot unless changed again.
 - **zram** — compressed swap stored in RAM (`/dev/zram0`, 512 MiB here).
 - **swap** — virtual memory; this device uses zram only by default (optional disk swap on `/mnt/base-us`).

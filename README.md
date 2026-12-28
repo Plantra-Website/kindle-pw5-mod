@@ -58,6 +58,7 @@ Chromium BSD-3-Clause, Amazon firmware exclusions) are documented in
 ## Safety and recovery
 
 - **Supported hardware/firmware only:** Kindle Paperwhite 5 (`malbec`/`juno`), FW `5.17.1.0.3`. Back up rootfs binaries and configs before editing; see `docs/14-recovery-and-rollback.md`.
+- **Debug-only rootfs setting:** this unit keeps `/` mounted `rw` by changing the final remount in `/etc/upstart/system.conf` (so `mntroot rw` is a no-op). That is a debug/development convenience only — leave the stock read-only behavior on normal installs and run `mntroot rw` explicitly when editing (`docs/01-fast-boot-and-ssh.md` section 1.2.4).
 - **Automatic KOReader fallback:** the boot hook leaves Amazon services running until KOReader writes its ready marker. If KOReader is missing or fails to start, it starts stock X in the same boot (no reboot); if KOReader exits/crashes after starting without the intentional Reboot/Power off marker, it writes a one-shot stock flag, reboots, and lets the normal Amazon UI boot. Both modes keep SSH on port 22.
 - **Recovery from a computer with no SSH:** mount the Kindle over USB and create an empty file `boot-stock` at the root of the user drive. On the next boot the flag is consumed and the device boots the stock UI once; a normal reboot returns to KOReader. Create `disable-mods` instead to stay in stock mode until the file is removed. The stock UI shows a blank white screen for roughly 1–2 minutes before `KPPMainApp` maps.
 - **Logs:** boot decisions and fallback reasons are appended to `/mnt/us/koreader-boot.log`.
@@ -91,7 +92,7 @@ python3 tools/patch_binaries.py \
 | `/mnt/us/KinAMP/KinAMP` | `9b5a05bf72a038882a7dfb7cf9fb07bd` | `f4b815242d3765537d020550dd70ffcb` | `0x86a0`: 74-byte Thumb routine → `system("sh /mnt/us/KinAMP/bt_menu.sh >/dev/null 2>&1 &")` |
 | `/usr/bin/powerd` | `9d18603a3fd714f4143741e1fdcb522a` | `f9dbdfc482afc5acc9541ed1ec05b2da` | `0x14888`: helper → `mov r0,#1; bx lr` (`0100a0e31eff2fe1`), clears `pbisplash` gate when Amazon framework is stopped |
 
-On-device quick recipes (with backups made; this unit keeps rootfs writable, stock units need `mntroot rw` first):
+On-device quick recipes (with backups made; on this unit the persistent-rw rootfs is debug-only, so stock/normal installs need `mntroot rw` first):
 
 ```sh
 # audiomgrd (2-channel mixer output)
