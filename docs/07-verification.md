@@ -56,9 +56,9 @@ ls -l /etc/upstart/*.disabled
 - [x] Exit → Sleep / power button enters `Screen Saver` → `Ready to suspend` →
       kernel `mem` suspend; a short power-button press wakes to KOReader with
       frontlight, Wi-Fi and Bluetooth daemons intact (see
-      `docs/10-sleep-and-powerd.md` sections 10.2–10.3). Auto-suspend is enabled
-      (`600` s) with the
-      patched `powerd`; KOReader resets powerd's t1 timer every 4 min.
+      `docs/10-sleep-and-powerd.md` sections 10.2–10.3). Auto-suspend is
+      enabled (`600` s) with the patched `powerd`; KOReader resets powerd's t1
+      timer every 4 min.
 
 ## 7.4 KinAMP / X
 

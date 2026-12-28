@@ -5,7 +5,7 @@
 **Risk:** medium — includes a binary patch to KinAMP plus a wrapper around its launcher; keep the stock binary backup.
 
 ## In this document
-- **4.1** What this does — overview
+- **4.1** When to use this and requirements — launch scenarios, files and logs
 - **4.2** On-demand X and the `kinamp.sh` wrapper — how launch/exit works
 - **4.3** KinAMP Bluetooth button patch — why and what changes
 - **4.4** Reference — window-title requirement and patch bytes

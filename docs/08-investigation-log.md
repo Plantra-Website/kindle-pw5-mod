@@ -5,7 +5,7 @@
 **Risk:** low — historical reference only; do not follow old experiments as instructions.
 
 ## In this document
-- **8.1** Purpose — why this log exists
+- **8.1** How to use this log — scope vs current-state docs
 - **8.2** Boot / upstart — boot-chain findings
 - **8.3** On-demand X / KinAMP — window and launch lessons
 - **8.4** Frontlight / poweroff — sysfs and screen-clear findings

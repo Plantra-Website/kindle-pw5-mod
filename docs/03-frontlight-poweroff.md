@@ -5,14 +5,14 @@
 **Risk:** low — only KOReader patch files and saved frontlight state; no system binaries.
 
 ## In this document
-- **3.1** What this does — quick summary
+- **3.1** When to use this and ownership — when this applies and what owns the fix
 - **3.2** Frontlight via sysfs — how brightness/warmth are read and written
 - **3.3** Exit → Power off / Reboot — screen blank and reboot handling
 - **3.4** Reference — persistence, testing and backup notes
 
 ## 3.1 When to use this and ownership
 
-Use this doc when the frontlight is wrong or Exit lacks Power off/Reboot while the Amazon framework is stopped. Both fixes are user-space KOReader Lua patches loaded from the patches directory; no rootfs binary is modified (disable by renaming the patch; see section 3.4 and `docs/14-recovery-and-rollback.md` section 14.4.4).
+Use this doc when the frontlight is wrong or Exit lacks Power off/Reboot while the Amazon framework is stopped. Both fixes are user-space KOReader Lua patches loaded from the patches directory; no rootfs binary is modified. To disable a patch, rename its `.lua` file (see `docs/02-koreader-ux.md` section 2.1) or restore the backups in `docs/14-recovery-and-rollback.md` section 14.4.4.
 
 ## 3.2 Frontlight: `2-kindle-frontlight-sysfs.lua`
 
