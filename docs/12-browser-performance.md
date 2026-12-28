@@ -297,10 +297,10 @@ test; no on-disk `/mnt/wfm` blob was modified):
     333.6 ms. Original waveform reloaded at 17:59:21, then **one** final
     full-screen GC16 white refresh (~425 ms). Visual check showed **very minor
     burn-in**, much less than the baseline 5-minute run (which needed four GC16
-    passes to look clean). One extra full-screen GC16 white refresh was issued
-    afterwards; awaiting confirmation that it clears completely. Next tuning
-    options: shorten the periodic GC16 pair interval from 500 to ~250 A2 frames
-    (~30 s) or strengthen the idle cleanup to three GC16 passes.
+    passes to look clean). One extra full-screen GC16 white refresh cleared it
+    completely. Next tuning options: shorten the periodic GC16 pair interval
+    from 500 to ~250 A2 frames (~30 s) or strengthen the idle cleanup to three
+    GC16 passes.
 
 Test procedure for visual checks: after each waveform probe/stress stage, stop
 KOReader (do not let it redraw), keep the original waveform loaded, and run
@@ -316,8 +316,8 @@ clean after four GC16 refreshes total; the 5-minute stage (2101 A2 updates,
 0 timeouts) was also clean after four GC16 refreshes total. The smart-cleanup
 5-minute retest completed with 0 timeouts and left a white page after one final
 GC16; visual check showed very minor retention (much less than baseline) and
-one extra GC16 white refresh was run. The 10-minute stage is optional/not yet
-run.
+one extra GC16 white refresh cleared it completely. The 10-minute stage is
+optional/not yet run.
 The stress pattern (every pixel transitioning on every frame) is far harsher
 than normal browser/text use; if retention grows with duration rather than
 clearing after recovery refreshes, stop and do not promote 7 frames.
@@ -465,8 +465,8 @@ for all ≥100k px.
   GC16) completed with 2197 A2 updates, 10 GC16 passes, 0 timeouts, original
   waveform restored and one final white GC16; it left only very minor retention
   versus baseline (which needed four GC16 passes), and one extra GC16 white pass
-  was issued. Next: test a shorter periodic interval (~250 A2 frames / ~30 s)
-  or stronger idle cleanup, confirm the white page is fully clean, then validate
+  cleared it completely. Next: optionally test a shorter periodic interval
+  (~250 A2 frames / ~30 s) or stronger idle cleanup, then validate
   6 frames (short → 1 min → 2 min) and only warmer temp zones after checking
   their layouts; do not blindly copy zone 7 to colder zones. Cleanup integration
   should fit `eink_tune`'s existing timer/streak state; full-update GC16 flashes
