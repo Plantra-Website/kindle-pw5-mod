@@ -103,13 +103,24 @@ ls -l /etc/upstart/*.disabled
 - [x] Boot coordinator normal boot writes `normal boot` + `KOReader ready` to
       `/mnt/us/koreader-boot.log`; `/var/tmp/koreader_ready` exists while
       KOReader is running.
+- [x] Missing `reader.lua`: preflight logs `resume_stock_inplace: KOReader files
+      missing`, starts stock X in the same boot (no reboot), and `KPPMainApp`
+      maps after the usual blank/white delay; restoring `reader.lua` and
+      rebooting returns to KOReader.
+- [x] Failing `reader.lua`: watchdog logs `KOReader not ready` +
+      `resume_stock_inplace: KOReader startup failed or timed out`, stock UI
+      maps in the same boot with no extra reboot.
 - [x] One-shot `/mnt/us/boot-stock`: next boot enters stock UI (framework/
       lab126_gui/X running, no reader.lua), consumes the flag, and a normal
       reboot returns to KOReader.
-- [x] Killing `reader.lua` triggers automatic stock fallback/reboot with log
-      reason; missing `reader.lua` triggers the startup watchdog fallback.
+- [x] Post-ready `reader.lua` kill exits without the shutdown marker, sets the
+      one-shot flag, and boots stock UI; interactive Reboot/Power off from the
+      menu is not exercised over SSH.
 - [x] Persistent `/mnt/us/disable-mods` enters stock mode every boot; removing
       it and rebooting restores KOReader.
+- [x] Stock fallback/stock mode shows a blank/white screen for roughly 1–2
+      minutes before `KPPMainApp` maps; verify with the X window check, not
+      only `Xorg`/`cvm` processes.
 - [ ] Optional Jobman hand-off and interactive Reboot/Power off menu marker path
       are implemented but not exercised in automated tests; verify on a device
       with Jobman installed / from the UI.

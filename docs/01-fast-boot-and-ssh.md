@@ -16,8 +16,9 @@ Goal: boot from power-on straight into KOReader in ~20–21 s, without starting 
 or the Amazon Java home, while keeping Bluetooth daemons alive and bringing up
 root SSH on port 22 early.
 
-All edits below are on the read-only rootfs (`/etc`, `/usr`): run `mntroot rw`
-first and keep backups.
+All edits below are on the rootfs (`/etc`, `/usr`). On stock units run
+`mntroot rw` first and keep backups; this unit is configured to stay writable
+(`/dev/root` mounts `rw`), so `mntroot rw` is a no-op.
 
 ## 1.2 Boot chain changes
 
@@ -83,33 +84,17 @@ back and drop the `start on` line.
 
 ### 1.3.1 Boot hook: early KOReader hook + RAM saver + SSH
 
-`/etc/upstart/koreader.conf` (full file in `device/etc/upstart/koreader.conf`):
+`/etc/upstart/koreader.conf` (full file in `device/etc/upstart/koreader.conf`).
+Its structure is:
 
 ```sh
 start on mounted_userstore and started powerd and loaded_touch and display_ready
 task
 script
-    # Enlarge compressed RAM swap for Chromium 112
-    swapoff /dev/zram0 2>/dev/null; echo 1 > /sys/block/zram0/reset 2>/dev/null; echo 536870912 > /sys/block/zram0/disksize 2>/dev/null; mkswap /dev/zram0 >/dev/null 2>&1; swapon /dev/zram0 2>/dev/null
-    # Mount the browser112 chroot from an ext4 image on /mnt/us to keep /var/local free
-    mkdir -p /var/local/browser112
-    if [ -f /mnt/us/browser112.img ]; then
-        mountpoint -q /var/local/browser112 || mount -t ext4 -o loop,rw,noatime /mnt/us/browser112.img /var/local/browser112 2>/dev/null
-    fi
-    iptables -C INPUT -p tcp --dport 22 -m conntrack --ctstate NEW,ESTABLISHED -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p tcp --dport 22 -m conntrack --ctstate NEW,ESTABLISHED -j ACCEPT 2>/dev/null
-    nohup /bin/sh -c 'while true; do cd /mnt/us/koreader 2>/dev/null && ./dropbear -E -R -p 22 -n >>/tmp/sshd-koreader.err 2>&1; sleep 5; done' >/dev/null 2>&1 &
-    nohup setsid /bin/sh -c '
-      i=0
-      while [ $i -lt 600 ]; do
-        i=$((i+1))
-        /sbin/stop framework 2>/dev/null; /sbin/stop framework_setup 2>/dev/null; /sbin/stop pillow 2>/dev/null; /sbin/stop kb 2>/dev/null; /sbin/stop lab126_gui 2>/dev/null
-        for j in tmd contentpackd minerva_service minervad minervaproxy ace_messaging_service battstressd logmgr webreader playermgr playermgr_limit statusbar phd acedropboxd ace_eventmgr stackdumpd perfd dynconfig; do /sbin/stop "$j" 2>/dev/null; done
-        killall -9 kterm JunoStatusBarDriver certmand ADM cvm 2>/dev/null
-        if [ $i -gt 6 ]; then pidof reader.lua >/dev/null 2>&1 || break; fi
-        sleep 10
-      done
-    ' >/dev/null 2>&1 &
-    /mnt/us/koreader/koreader.sh
+    set +e
+    ...  # zram swap, browser112 image mount, iptables 22, dropbear keep-alive
+    ...  # stock_mode / Jobman / preflight checks; launch koreader.sh in background
+    ...  # wait for /var/tmp/koreader_ready, then start the RAM saver
 end script
 ```
 
@@ -135,47 +120,69 @@ Key points:
   These are the flags carried over from the working setup — keep them exactly
   (root login uses the root password set on the device).
   A keep-alive loop restarts it every 5 s if it dies.
-- Background RAM saver runs every 10 s while `reader.lua` exists (and one more
-  time after it exits), stopping the Java home (`framework`/`cvm`), chrome
-  (`webreader`), `pillow`, `kb`, `lab126_gui`, and Amazon bloat jobs.
-  **Bluetooth daemons are intentionally NOT in the stop lists**:
-  `btmanagerd`, `acsbtfd`, `wmt_service`, `audiomgrd` stay alive.
-- `/mnt/us/koreader/koreader.sh` runs in the foreground (the task blocks until
-  KOReader exits).
+- Background RAM saver starts only after KOReader is ready, then runs every
+  10 s while `reader.lua` exists (and one more time after it exits), stopping
+  the Java home (`framework`/`cvm`), chrome (`webreader`), `pillow`, `kb`,
+  `lab126_gui`, and Amazon bloat jobs. **Bluetooth daemons are intentionally
+  NOT in the stop lists**: `btmanagerd`, `acsbtfd`, `wmt_service`,
+  `audiomgrd` stay alive.
+- `koreader.sh` is launched in the background by the hook; the hook remains
+  alive as the ready watchdog and exit handler. `koreader.sh` also leaves
+  `stored` (Mesquite) out of its `TOGGLED_SERVICES` list so an early failed
+  start cannot make Mesquite crash-loop into a reboot (see section 1.3.1.1).
 
 #### 1.3.1.1 Boot coordinator, watchdog and stock fallback
 
-The hook uses a one-shot stock fallback so a failed KOReader start never leaves a
-dead UI:
+The hook keeps the Amazon boot chain running until KOReader proves it is ready,
+so an early failure returns to the normal stock UI in the same boot:
 
-- Normal boot clears stale markers, starts KOReader in the background under a
-  60 s ready watchdog, and logs to `/mnt/us/koreader-boot.log`.
-- `patches/2-kindle-boot-ready.lua` writes `/var/tmp/koreader_ready` 5 s after
-  the UI loop starts.
-- If KOReader exits/crashes/startup times out without `/var/tmp/koreader_shutdown`
-  (touched by `2-kindle-exit-reboot.lua` for intentional Reboot/Power off), the
-  hook touches `/mnt/us/boot-stock`, syncs and reboots.
-- On the next boot `stock_mode()` consumes `/mnt/us/boot-stock` (one-shot),
-  touches `/var/tmp/koreader_stock_mode`, skips stopping framework services and
-  KOReader, and starts X via `/sbin/start x` for the normal Amazon UI. The stock
-  chain then comes up normally; normal reboot returns to KOReader.
+- Normal boot clears stale markers and logs to `/mnt/us/koreader-boot.log`.
+  It leaves framework/lab126_gui/pillow/kb/stored and the rest of the stock
+  chain untouched.
+- Preflight: if `/mnt/us/koreader/reader.lua` is missing or
+  `/mnt/us/koreader/koreader.sh` is not executable, the hook calls
+  `resume_stock_inplace` immediately instead of launching KOReader.
+- Otherwise it launches KOReader in the background under a ready watchdog
+  (60 s timeout). `patches/2-kindle-boot-ready.lua` writes
+  `/var/tmp/koreader_ready` 5 s after the UI loop starts.
+- If the launcher dies or the ready marker never appears before timeout, the
+  hook kills leftover KOReader processes and calls `resume_stock_inplace` in the
+  same boot: it touches `/var/tmp/koreader_stock_mode`, waits for
+  `dbus`/`dynconfig`, and starts stock X via `/sbin/start x`. The stock chain
+  was never stopped, so the normal Amazon UI comes up without a reboot.
+- Once ready, the hook logs `KOReader ready` and starts the background RAM
+  saver; that is the only point where the Amazon UI services are stopped.
+- Post-ready exit/crash: if `/var/tmp/koreader_shutdown` (touched by
+  `2-kindle-exit-reboot.lua` for intentional Reboot/Power off) is absent, the
+  hook touches `/mnt/us/boot-stock`, syncs and reboots. On the next boot
+  `stock_mode()` consumes `/mnt/us/boot-stock` (one-shot), touches
+  `/var/tmp/koreader_stock_mode`, skips stopping framework services and
+  KOReader, and starts X via `/sbin/start x` for the normal Amazon UI. A normal
+  reboot returns to KOReader.
 - `/mnt/us/disable-mods` is a persistent equivalent (stays in stock mode until
   removed via USB/SSH). Both flags live at the root of the USB-visible user
   drive; stock mode keeps SSH on port 22.
-- `x.conf` unsets `LD_PRELOAD` (no `eink_tune`) when
-  `/var/tmp/koreader_stock_mode` exists so stock UI gets stock refresh.
+- `x.conf` unsets `LD_PRELOAD` (no `eink_tune`) whenever
+  `/var/tmp/koreader_stock_mode` exists, so stock modes get stock refresh.
+- Stock UI displays a blank/white screen for roughly 1–2 minutes after boot
+  (about 70–80 s after stock X starts) before `KPPMainApp` maps its window;
+  verify the actual `KPPMainApp` X window, not just running processes.
 - Optional Jobman: if `/mnt/us/JOBMAN_RECOVERY` + `/mnt/us/jobman/jobman` exist,
   the hook runs Jobman's recovery menu (honoring
   `/var/tmp/JOBMAN_START_KOREADER`; otherwise resumes stock UI). If Jobman's own
   upstart job is enabled, the hook defers to it. Jobman is not bundled.
 - `bootguard.conf` is a last-resort 30 s job: if the main hook never ran (e.g.
   `/mnt/us` failed to mount), it starts stock X directly.
+- `koreader.sh` omits `stored` from `TOGGLED_SERVICES`: Mesquite `stored` has a
+  5-restart reboot guard and can crash-loop if started by `koreader.sh` cleanup
+  before X/framework are ready.
 
-Verified on device: normal boot; one-shot boot-stock -> stock UI -> reboot back
-to KOReader; killing reader.lua -> automatic stock fallback; missing
-`reader.lua` -> watchdog stock fallback; `disable-mods` persistent stock and
-removal back to normal boot. Interactive Reboot/Power off menu marker path was
-not exercised over SSH.
+Verified on device: normal boot; missing `reader.lua` -> stock UI in the same
+boot via preflight (no reboot); failing `reader.lua` -> watchdog + stock UI in
+the same boot (no reboot); one-shot boot-stock -> stock UI -> reboot back to
+KOReader; `disable-mods` persistent stock and removal back to normal boot;
+post-ready `reader.lua` kill -> automatic one-shot stock fallback. Interactive
+Reboot/Power off menu marker path was not exercised over SSH.
 
 ### 1.3.2 KOReader fastboot patch
 
@@ -188,7 +195,11 @@ because pillow is already stopped by the hook and the LIPC call could block for
 +            # [fastboot patch] pillow is stopped by koreader boot hook; skip 10s lipc timeout
 ```
 
-Backup: `/mnt/us/koreader/koreader.sh.bak-fastboot`.
+`TOGGLED_SERVICES` also drops `stored` so a failed early start cannot trigger
+Mesquite's restart-reboot guard. Backups:
+`/mnt/us/koreader/koreader.sh.bak-fastboot` (before the stored fix) and
+`/mnt/us/koreader/koreader.sh.bak-before-stored-fix` (immediately before the
+stored fix).
 
 ### 1.3.3 SSH cleanup + motd
 

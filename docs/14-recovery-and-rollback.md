@@ -2,7 +2,7 @@
 
 **In plain English:** Lists every file changed on the device, where the backups live, and the exact commands to undo each modification. Use it before editing or when recovering a change.
 
-**Risk:** medium — rollback commands overwrite system files; verify backups and run `mntroot rw` carefully.
+**Risk:** medium — rollback commands overwrite system files; verify backups and run `mntroot rw` on stock units (this unit stays `rw`).
 
 ## In this document
 - **14.1** How to use this doc — what lives here vs the verification checklist
@@ -17,9 +17,9 @@ Use this document before editing the device or when undoing a change: section 14
 
 ## 14.2 Files changed on the device (quick list)
 
-Rootfs (`mntroot rw` needed):
+Rootfs (this unit stays `rw`; stock units need `mntroot rw`):
 
-- `/etc/upstart/koreader.conf` — early hook, dropbear 22, iptables, RAM saver
+- `/etc/upstart/koreader.conf` — early hook, dropbear 22, iptables, deferred RAM saver, preflight/watchdog and in-place stock fallback
 - `/etc/upstart/x.conf` — `start on manual_x`; `eink_tune` preload + cleanup env; unsets `LD_PRELOAD` in stock mode
 - `/etc/upstart/bootguard.conf` — last-resort stock-X fallback if `/mnt/us` hook never runs
 - `/etc/upstart/system_setup_after_shpm.conf` — added `start on started system_setup`
@@ -37,7 +37,7 @@ Rootfs (`mntroot rw` needed):
 
 User store (`/mnt/us`, always writable):
 
-- `/mnt/us/koreader/koreader.sh` — skip pillow disable LIPC
+- `/mnt/us/koreader/koreader.sh` — skip pillow disable LIPC; drop `stored` from `TOGGLED_SERVICES` (avoids Mesquite restart reboot on early failure)
 - `/mnt/us/koreader/patches/2-kindle-{home,quick-settings,frontlight-sysfs,exit-reboot,boot-ready}.lua`
 - `/mnt/us/koreader/settings.reader.lua`, `settings/gestures.lua`
 - `/mnt/us/koreader/frontend/ui/elements/{filemanager,reader}_menu_order.lua`
@@ -57,7 +57,7 @@ User store (`/mnt/us`, always writable):
 
 | File | Backup |
 |---|---|
-| `/mnt/us/koreader/koreader.sh` | `/mnt/us/koreader/koreader.sh.bak-fastboot` |
+| `/mnt/us/koreader/koreader.sh` | `/mnt/us/koreader/koreader.sh.bak-fastboot`; `/mnt/us/koreader/koreader.sh.bak-before-stored-fix` |
 | `/mnt/us/koreader/patches/*` | `/var/local/koreader-ux-backup/patches/`; pre-boot-hardening copies for `exit-reboot` in `/mnt/us/backups/pre-boot-hardening/` |
 | `/etc/upstart/koreader.conf`, `/etc/upstart/x.conf` | `/mnt/us/backups/pre-boot-hardening/{koreader.conf,x.conf}`; repo `device/` tree |
 | `/mnt/us/koreader/settings.reader.lua` | `/var/local/koreader-ux-backup/settings.reader.lua`, `settings.reader.lua.bak` |
@@ -84,7 +84,7 @@ The final libbluetooth build is installed at `/usr/lib/libbluetooth.so` (md5
 
 ## 14.4 Recovery / rollback
 
-Always `mntroot rw` before restoring rootfs files; `sync` afterwards.
+Run `mntroot rw` before restoring rootfs files on stock units (no-op here; this unit keeps rootfs `rw`); `sync` afterwards.
 
 ### 14.4.1 Restore stock binaries (Bluetooth audio)
 
@@ -178,8 +178,12 @@ the root of the user store (`/mnt/us`):
   boot too.
 - `disable-mods` — stays in stock UI mode every boot until the file is removed.
 
-Boot decisions and fallback reasons are in `/mnt/us/koreader-boot.log`. If
-Jobman is installed/enabled, the hook defers to it or hands off
+Logs: boot decisions and fallback reasons are in `/mnt/us/koreader-boot.log`.
+Missing/failed KOReader startup before the ready marker already resumes stock X
+in the same boot via `resume_stock_inplace` (no reboot); `boot-stock` is still
+used for post-ready exit/crash and for manual recovery. The stock UI shows a
+blank/white screen for roughly 1–2 minutes after boot before `KPPMainApp` maps.
+If Jobman is installed/enabled, the hook defers to it or hands off
 `/mnt/us/JOBMAN_RECOVERY` to Jobman's recovery menu.
 
 ## 14.5 Notes

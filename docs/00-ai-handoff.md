@@ -37,11 +37,13 @@ not contain Amazon firmware, the jailbreak, credentials or books.
   `eink_tune` cleanup; optimized waveform profiles for browser and KOReader are
   generated and reload-tested, with production still on the stock waveform until
   lifecycle wiring is completed.
-- **Safety / recovery:** rootfs edits need `mntroot rw` + backups + `sync`; a
-  KOReader ready-marker watchdog falls back to stock UI via one-shot
-  `/mnt/us/boot-stock` (or persistent `/mnt/us/disable-mods`), with boot log at
-  `/mnt/us/koreader-boot.log`; all patches, backups and restore commands are
-  documented.
+- **Safety / recovery:** make backups and `sync`; the boot hook keeps stock
+  services running until KOReader is ready, falls back to stock UI in the same
+  boot if KOReader is missing or fails to start, and uses one-shot
+  `/mnt/us/boot-stock` (or persistent `/mnt/us/disable-mods`) for post-start
+  exit/crash or manual stock boot. Boot log: `/mnt/us/koreader-boot.log`. This
+  unit keeps rootfs writable (`mntroot rw` is a no-op); stock units need it.
+  All patches, backups and restore commands are documented.
 
 ## 0.2 For AI agents / maintainers
 
@@ -50,8 +52,9 @@ not contain Amazon firmware, the jailbreak, credentials or books.
   `docs/14-recovery-and-rollback.md` before editing anything.
 - **Invariants:** the device is intentionally framework-less; Bluetooth daemons
   (`btmanagerd`, `acsbtfd`, `wmt_service`, `audiomgrd`) must stay alive; back up
-  before rootfs edits, run `mntroot rw`, `sync` before reboot; verify MD5s
-  before/after patching; never commit secrets or firmware binaries.
+  before rootfs edits, run `mntroot rw` on stock units (this unit stays `rw`),
+  `sync` before reboot; verify MD5s before/after patching; never commit secrets
+  or firmware binaries.
 - **Quick checks:** live commands and expected values are in section 0.7
   ("Quick verification from SSH"); the full checklist is
   `docs/07-verification.md`.
@@ -68,7 +71,7 @@ not contain Amazon firmware, the jailbreak, credentials or books.
 | Access | Jailbroken root SSH on **TCP 22** (default SSH port) via KOReader's bundled `dropbear` (root password set on device, not in repo) |
 | Network | Wi-Fi DHCP address (use `<kindle-ip>` in examples; IP can change); SSH on default TCP port 22 (older revisions used `3344`) |
 | KOReader | `v2026.07.1` at `/mnt/us/koreader` (upgraded from `v2024.11-227-g9f61c230a_2025-03-09` on 2026-12-26 per `version.log`; `2-kindle-*` patches preserved) |
-| Rootfs | Read-only by default; run `mntroot rw` before editing `/etc`, `/usr`, `/var/local`; `sync` before reboot |
+| Rootfs | This unit is configured to stay writable (`/dev/root` mounts `rw`); stock units are read-only by default — run `mntroot rw` before editing `/etc`, `/usr`, `/var/local`; `sync` before reboot |
 | Storage | `/dev/root` ext3 ~97% full (~16 MB free); `/mnt/us` `fuse.fsp` ~25 GB free; `/var/local` ~70 MB used / ~853 MB free, 8% used (measured 2026-12-27) |
 | Browser chroot | `/var/local/browser112` is a mountpoint for a 1 GiB ext4 loop image at `/mnt/us/browser112.img` (mounted at boot by `koreader.conf`), freeing `/var/local` for rootfs-needed files. Chroot image uses ~366 MB / ~562 MB free, 39% used (measured 2026-12-27; main `chrome-profile` kept) |
 | `device/` tree | Exact copies of edited files; `device/etc/upstart/koreader.conf` → `/etc/upstart/koreader.conf`; `settings.reader.lua` has `device_id` redacted |
@@ -83,7 +86,7 @@ sources are stopped — do not remove them without understanding those effects.
 | Area | What is on the device | Where documented |
 |---|---|---|
 | Fast boot / splash | `/etc/upstart/splash` stubs suppress the boot splash bar only; `x.conf` is `start on manual_x`; jobman disabled; motd empty | `docs/01-fast-boot-and-ssh.md`, `device/etc/upstart/*` |
-| Early hook / RAM saver / SSH / boot fallback | `/etc/upstart/koreader.conf`: 512 MiB zram swap, iptables 22, dropbear keep-alive loop; normal mode starts KOReader under ready watchdog and RAM saver; failure/Exit triggers one-shot `/mnt/us/boot-stock` reboot to stock UI; `/mnt/us/disable-mods` persistent stock; optional Jobman hand-off; `bootguard.conf` fallback if hook never runs | `docs/01-fast-boot-and-ssh.md`, `docs/11-memory-and-swap.md`, `docs/14-recovery-and-rollback.md` |
+| Early hook / RAM saver / SSH / boot fallback | `/etc/upstart/koreader.conf`: 512 MiB zram swap, iptables 22, dropbear keep-alive loop; normal mode preflights KOReader files, launches KOReader under a ready watchdog, and starts the RAM saver only after `/var/tmp/koreader_ready`; missing files or startup failure time out to `resume_stock_inplace` (stock X in the same boot, no reboot); post-ready exit/crash triggers one-shot `/mnt/us/boot-stock` reboot to stock UI; `/mnt/us/disable-mods` persistent stock; optional Jobman hand-off; `bootguard.conf` fallback if hook never runs | `docs/01-fast-boot-and-ssh.md`, `docs/11-memory-and-swap.md`, `docs/14-recovery-and-rollback.md` |
 | KOReader UX | History = Home, Kindle-like Quick settings, sysfs frontlight, Exit → Power off (FBInk clear) / Reboot patches; `auto_suspend_timeout_seconds = 600`, `screensaver_type = "readingprogress"` | `docs/02-koreader-ux.md`, `docs/03-frontlight-poweroff.md`, `device/mnt/us/koreader/patches/` |
 | Sleep / auto-suspend | `/usr/bin/powerd` patched at `0x14888` (`mov r0,#1; bx lr`) to skip the `pbisplash` framework check. Manual Exit → Sleep and auto-suspend both work; short power press wakes with frontlight/Wi-Fi/BT intact | `docs/10-sleep-and-powerd.md` |
 | Memory / swap | `/dev/zram0` 512 MiB compressed RAM swap (`lzo`), swappiness 60, no disk swap; created by the early hook before KOReader | `docs/11-memory-and-swap.md` |
@@ -150,22 +153,32 @@ Bluetooth stock backups are under `/var/local/koreader-ux-backup/`
    `ATTRIBUTION.md` + `LICENSES/` with any fork: KinAMP-derived files are
    GPL-3.0, KOReader-derived files are AGPL-3.0, and the Chromium patch is
    BSD-3-Clause; Kindle firmware binaries are not redistributed.
-10. **Backup first.** Rootfs changes need `mntroot rw`; copy originals to
-    `/mnt/us/backups/` or `/var/local/koreader-ux-backup/` and `sync`.
+10. **Backup first.** Copy originals to `/mnt/us/backups/` or
+    `/var/local/koreader-ux-backup/` and `sync`. This unit stays `rw`; stock
+    units need `mntroot rw`.
 11. **SSH is on default port 22 now.** The firewall's INPUT policy is `DROP`, so
     `koreader.conf` must open the same TCP port it passes to `dropbear -p`
     (currently `22`). Older revisions used `3344`; the archived legacy boot
     trace and investigation log still mention that historical port.
-12. **Boot fallback flags:** `/mnt/us/boot-stock` is one-shot (removed on the
-    stock boot), `/mnt/us/disable-mods` is persistent until removed; both are
-    visible over USB. Stock mode starts X with stock refresh behavior and keeps
-    SSH alive. Optional Jobman is deferred to/handed off if installed; it is not
-    bundled. See `docs/01-fast-boot-and-ssh.md` section 1.3.1.
+12. **Boot fallback flags:** missing/failed KOReader startup resumes stock X in
+    the same boot (logs `resume_stock_inplace`; no reboot). `/mnt/us/boot-stock`
+    is one-shot (removed on the stock boot) and is used for post-ready
+    crash/exit or manual stock boot; `/mnt/us/disable-mods` is persistent until
+    removed; both are visible over USB. Stock mode starts X with stock refresh
+    behavior and keeps SSH alive; the UI is white/blank for roughly 1–2 minutes
+    until `KPPMainApp` maps. Optional Jobman is deferred to/handed off if
+    installed; it is not bundled. See `docs/01-fast-boot-and-ssh.md` section
+    1.3.1.
 13. **Browser video ghosting vs panel cleanup:** active A2 video has inherent
     moving-edge ghosting; idle/union full-panel GC16 `umode=1` clears paused
     frames/tab-bar residue, but periodic full-panel GC16 during active video is
     rejected. See `docs/12-browser-performance.md` and
     `docs/13-eink-panel-and-waveform.md`.
+14. **Do not stop/restart `stored` (Mesquite) prematurely.** `stored` starts on
+    `framework_ready` and has a 5-restart limit that triggers a reboot. Starting
+    it from `koreader.sh` cleanup before X/framework are ready can crash-loop
+    and reboot the device, so `koreader.sh` leaves `stored` out of
+    `TOGGLED_SERVICES` and lets the stock boot chain manage it.
 
 ## 0.7 Quick verification from SSH (reference)
 
