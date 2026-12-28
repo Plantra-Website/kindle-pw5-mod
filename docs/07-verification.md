@@ -32,9 +32,9 @@ and rollback procedures are in `docs/14-recovery-and-rollback.md` sections
       `mount -o rw,remount /` under `#Mounting root RO`, section 1.2.4).
       Normal installs should keep stock read-only rootfs and use `mntroot rw`.
 - [x] Login output is clean (no NOTICE/ERROR banner; `wc -c /etc/motd` == 0).
-- [x] After reboot: `reader.lua` starts around ~10–11 s uptime; Lua/plugin init
-      completes ~18 s; `/var/tmp/koreader_ready` writes ~23 s (5 s marker delay);
-      no `Xorg`/`awesome`, `powerd` running.
+- [x] After reboot: `reader.lua` Lua init starts ~16–17 s uptime; patches/plugins
+      finish ~21–22 s; `/var/tmp/koreader_ready` writes ~23–24 s (5 s marker
+      delay); no `Xorg`/`awesome`, `powerd` running.
       Original snapshot `MemAvailable` ≈ 223 MB; current 2026-12-27 idle check
       (KOReader running, no X) measured ~351 MB available (varies with state).
 - [x] `jobman` recovery prompt/log gone.

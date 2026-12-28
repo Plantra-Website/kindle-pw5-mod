@@ -143,7 +143,7 @@ md5_file /mnt/us/browser112/waveform_profile.sh 7755c6f9d07958fd435ed64344e63cbf
 md5_file /mnt/us/browser112/400_B158_browser.bin.gz 4ce3349d74cdfec68896a662bacef844
 md5_file /mnt/us/browser112/400_B158_koreader.bin.gz 357285fbf7a01c13a33e545c7db7de2a
 md5_file /mnt/us/browser112/400_B158_stock.bin.gz 9d31c37a4cf7bb355f497b0a480fddf3
-md5_file /etc/upstart/koreader.conf 59cad657c3922b1ef2e5d2862522c651
+md5_file /etc/upstart/koreader.conf dd3a3c7e06d192f97677bdbe3d67e4d4
 md5_file /etc/upstart/x.conf b153c2b52fb93bbabc61e32845d98d04
 md5_file /etc/upstart/bootguard.conf a4a09273ef38e6f01f15e4ef15d7d5bc
 md5_file /etc/upstart/system.conf c3fc7c04b68c3e8bf53044cd45c88c95
