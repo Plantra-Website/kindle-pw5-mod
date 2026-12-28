@@ -316,7 +316,11 @@ test; no on-disk `/mnt/wfm` blob was modified):
     (8 frames = 7 active + 1 zero) — active drive pulses stayed 7 in both zones,
     but frame timing and GC16 length changed, so this was not a pure
     constant-zone A/B. Original waveform reloaded at 18:07:13; one final
-    white-page GC16 was 366.4 ms (zone 8 timing). Awaiting visual check.
+    white-page GC16 was 366.4 ms (zone 8 timing). Visual check showed more
+    faint retention than the 500-A2 run; two extra zone-7 GC16 white passes
+    (~426 ms each, temp 23/zone 7) were needed before the user judged the page
+    clean. So this run did not meet the strict one-final-pass criterion and is
+    confounded by thermal zone drift; 250 is not confirmed better than 500.
 
 Test procedure for visual checks: after each waveform probe/stress stage, stop
 KOReader (do not let it redraw), keep the original waveform loaded, and run
@@ -334,7 +338,8 @@ clean after four GC16 refreshes total; the 5-minute stage (2101 A2 updates,
 GC16; visual check showed very minor retention (much less than baseline) and
 one extra GC16 white refresh cleared it completely. The 250-A2 interval retest
 also completed with 0 timeouts but crossed from temp zone 7 to zone 8 mid-run;
-its white page awaits check. The 10-minute stage is optional/not yet run.
+it needed two extra zone-7 white passes before looking clean, so 250 is not
+confirmed better than 500. The 10-minute stage is optional/not yet run.
 The stress pattern (every pixel transitioning on every frame) is far harsher
 than normal browser/text use; if retention grows with duration rather than
 clearing after recovery refreshes, stop and do not promote 7 frames.
@@ -343,9 +348,10 @@ Safety caveats for custom waveform frames: shortening A2 removes active drive
 pulses after 9 frames and can leave incomplete pigment migration, ghosting, DC
 imbalance or retention. The 10→9/10→8/10→7 white-page checks were visually
 clean; the 7-frame baseline 1/2/5-minute stages were clean after extra GC16
-refreshes, and the 250-A2 smart-cleanup retest is awaiting its white-page
-check. Tests touched temp zone 7 (and, via temperature drift during a run,
-stock zone 8 timing); the modified waveform is **not
+refreshes; the 250-A2 smart-cleanup retest (which drifted through temp zone 8)
+needed two extra zone-7 GC16 passes before looking clean. Tests touched temp
+zone 7 (and, via temperature drift during a run, stock zone 8 timing); the
+modified waveform is **not
 active** in normal use. Do not mirror the 7-frame count to colder zones without
 testing them (viscosity/retention risk); pushing to 6 frames, applying across
 all temp zones, and integrating with `eink_tune` (with easy rollback to the
@@ -485,11 +491,13 @@ for all ≥100k px.
   versus baseline (which needed four GC16 passes), and one extra GC16 white pass
   cleared it completely. The 250-A2 interval retest completed (2113 A2, 18
   GC16 passes, 0 timeouts) but crossed temp zones 7→8 mid-run, so its result
-  needs care; its white page awaits check. Next: confirm that white page, and if
-  a controlled rerun is needed, build a zone 7+8 test blob (zone 8 shortening
-  only removes its trailing zero hold; active pulses are already 7) or wait for
-  zone 7 cooling; then validate 6 frames (short → 1 min → 2 min) and only
-  warmer temp zones after checking their layouts; do not blindly copy zone 7
-  to colder zones. Cleanup integration
+  needs care and it did not beat 500 cleanly (needed two extra zone-7 white
+  passes vs one for 500). Keep 500 as the working cleanup interval rather than
+  locking 250 in; optionally do one controlled zone 7+8 rerun if needed. Next:
+  validate 6 frames (short → 1 min → 2 min) with the 500 policy — note zone 8
+  drift would otherwise fall back to its stock 7-active-pulse A2, so a 6-frame
+  test blob must include zone 8 (8→6 removes zero hold + one active pulse) or
+  conditions must stay in zone 7. Only warmer temp zones after checking their
+  layouts; do not blindly copy zone 7 to colder zones. Cleanup integration
   should fit `eink_tune`'s existing timer/streak state; full-update GC16 flashes
   are more visible than AUTO 257 in real use.
