@@ -128,10 +128,10 @@ matching the table above; settings `auto_suspend_timeout_seconds = 600`,
 ## Documentation map
 
 **Reading path:** System (`docs/01-fast-boot-and-ssh.md`,
-`docs/10-sleep-and-powerd.md`, `docs/11-memory-and-swap.md`) -> UI
-(`docs/02-koreader-ux.md`, `docs/03-frontlight-poweroff.md`) -> KinAMP/audio
+`docs/10-sleep-and-powerd.md`, `docs/11-memory-and-swap.md`) → UI
+(`docs/02-koreader-ux.md`, `docs/03-frontlight-poweroff.md`) → KinAMP/audio
 (`docs/04-on-demand-x-and-kinamp.md`, `docs/05-bluetooth-picker.md`,
-`docs/06-bluetooth-stereo.md`, `docs/09-navidrome.md`) -> browser/e-ink
+`docs/06-bluetooth-stereo.md`, `docs/09-navidrome.md`) → browser/e-ink
 (`docs/12-browser-performance.md`, `docs/13-eink-panel-and-waveform.md`) ->
 verification/recovery/history (`docs/07-verification.md`,
 `docs/14-recovery-and-rollback.md`, `docs/08-investigation-log.md`).

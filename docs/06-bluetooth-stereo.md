@@ -149,8 +149,9 @@ Final SBC params at `F+0x38` (`libbluetooth` base + `0x205588`) after fix:
 
 ```sh
 mntroot rw
-cp /usr/bin/audiomgrd /mnt/us/audiomgrd.orig                 # once
-cp /usr/lib/libbluetooth.so /mnt/us/libbluetooth.so.orig     # once
+mkdir -p /var/local/koreader-ux-backup
+cp /usr/bin/audiomgrd /var/local/koreader-ux-backup/audiomgrd.orig             # once
+cp /usr/lib/libbluetooth.so /var/local/koreader-ux-backup/libbluetooth.so.orig # once
 # copy patched audiomgrd and libbluetooth.so into /usr/bin and /usr/lib
 sync
 /sbin/stop acsbtfd; /sbin/stop btmanagerd; /sbin/stop audiomgrd
@@ -212,8 +213,7 @@ struct; `dumpmem.lua` can snapshot 8 KiB from `0x205550` and look at:
 JBL Charge 5 requires stock SBC negotiation (uses Joint Stereo, mode 3);
 WH-CH720N negotiates Stereo (mode 2). Both are two-channel and preserve L/R.
 This matches the final `libbluetooth.so` build with only the `0xdbfe8`
-`num_channel=2` patch (`0xde770` SBC-mode forcing reverted) — see
-`docs/06-bluetooth-stereo.md`.
+`num_channel=2` patch (`0xde770` SBC-mode forcing reverted).
 
 ## Notes / gotchas
 
